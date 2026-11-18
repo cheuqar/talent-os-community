@@ -1,0 +1,13 @@
+.DS_Store
+.env*
+!.env.example
+node_modules/
+.next/
+data/
+recordings/
+uploads/
+backups/
+*.db*
+*.sqlite*
+*.pem
+*.key
