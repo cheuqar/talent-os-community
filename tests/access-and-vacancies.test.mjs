@@ -160,3 +160,61 @@ test("retired capacity is distinct from a released placement; replacement cites 
   assert.equal(accepted[1].payload.releaseEvent, release.id);
   db.close();
 });
+
+for (const mode of ["rolling", "unknown"]) {
+  for (const cancel of ["seat", "reduce", "convert"]) {
+    test(`a used fixed vacancy withdrawn by ${cancel} stays closed under ${mode} hiring`, () => {
+      const { db, add, place, offer, submit, state, version } = setup();
+      try {
+        const o = add(),
+          first = place(o),
+          seat = state(o).placements[first].seat;
+        submit("confirm", o, { placement: first });
+        submit("depart", o, { placement: first, reason: "Left" });
+        const departed = state(o).placements[first],
+          before = history(db, o);
+        if (cancel === "seat")
+          submit("seat", o, {
+            seat,
+            action: "retire",
+            reason: "Client cancelled",
+          });
+        if (cancel === "reduce")
+          submit("capacity", o, {
+            mode: "fixed",
+            target: 0,
+            retire: [seat],
+            reason: "Reduced headcount",
+          });
+        submit("capacity", o, {
+          mode,
+          retire: cancel === "convert" ? [seat] : [],
+          reason: "New mandate",
+        });
+        const issued = offer(o, "New hire"),
+          atVersion = version(o);
+        assert.deepEqual(detail(db, "lead", o).replacementVacancies, []);
+        assert.throws(
+          () => submit("accept", o, { offer: issued, vacancy: seat }),
+          /空缺/,
+        );
+        assert.equal(version(o), atVersion);
+        assert.equal(state(o).offers[issued].state, "issued");
+        submit("accept", o, { offer: issued });
+        const s = state(o),
+          hired = Object.values(s.placements).at(-1);
+        assert.notEqual(hired.seat, seat);
+        assert.equal(hired.previous, null);
+        assert.equal(hired.releaseEvent, null);
+        assert.deepEqual(s.placements[first], departed);
+        assert.deepEqual(history(db, o).slice(0, before.length), before);
+        assert.equal(
+          history(db, o).filter((e) => e.kind === "confirm").length,
+          1,
+        );
+      } finally {
+        db.close();
+      }
+    });
+  }
+}

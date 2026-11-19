@@ -15,6 +15,7 @@ let manager,
   role,
   roleTwo,
   hidden,
+  cancelledRole,
   lab;
 test.beforeAll(() => {
   const db = connect();
@@ -87,6 +88,21 @@ test.beforeAll(() => {
     reason: "Rolling hiring",
   });
   issue(lab, "New starter");
+  cancelledRole = opening(
+    client,
+    batch,
+    "Cancelled mandate",
+    "CANCEL",
+    "fixed",
+    1,
+  );
+  write("accept", cancelledRole, {
+    offer: issue(cancelledRole, "Former hire"),
+  });
+  const former = Object.keys(state(cancelledRole).placements)[0];
+  write("confirm", cancelledRole, { placement: former });
+  write("depart", cancelledRole, { placement: former, reason: "Departure" });
+  issue(cancelledRole, "New mandate hire");
   grant(db, manager, "client", client, "label");
   grant(db, manager, "batch", batch, "manage");
   grant(db, reader, "client", client, "label");
@@ -276,6 +292,62 @@ test("a released placement is selectable as replacement while unused retired sea
   expect(Object.values(historyAfter.state.placements).at(-1).previous).toBe(
     p.id,
   );
+});
+
+test("a consultant can withdraw a used seat, change the mandate and record an independent new hire", async ({
+  page,
+}) => {
+  await login(page, "lead", "NorthPier-demo");
+  await page.goto("/?view=opening&id=" + cancelledRole);
+  const current = () => api(page, "opening", { id: cancelledRole });
+  const initial = await current(),
+    former = Object.values(initial.state.placements)[0];
+  await button(page, "席位與批次").click();
+  await page.getByText("處理席位", { exact: true }).click();
+  const seatForm = page
+    .locator("form")
+    .filter({ has: page.getByLabel("席位操作") });
+  await seatForm.getByLabel("席位操作").selectOption("retire");
+  await seatForm
+    .getByLabel("原因", { exact: true })
+    .fill("Client cancelled this vacancy");
+  await seatForm.getByRole("button", { name: "調整席位" }).click();
+  await expect(page.getByText("處理席位", { exact: true })).toHaveCount(0);
+  await page.getByText("調整招聘目標", { exact: true }).click();
+  const targetForm = page
+    .locator("form")
+    .filter({ has: page.getByLabel("新目標類別") });
+  await targetForm.getByLabel("新目標類別").selectOption("rolling");
+  await targetForm.getByLabel("原因", { exact: true }).fill("Rolling mandate");
+  await targetForm.getByRole("button", { name: "調整目標" }).click();
+  await expect(page.locator(".brief")).toContainText("持續招聘");
+  await button(page, "申請與聘書").click();
+  await expect(button(page, "確認已接受並預留席位")).toBeVisible();
+  await expect(page.getByLabel("替補空缺（選填）")).toHaveCount(0);
+  const view = await current(),
+    offer = Object.values(view.state.offers).find((x) => x.state === "issued");
+  const response = await page.request.post("/api/workspace", {
+    data: {
+      action: "command",
+      id: uid("cmd"),
+      op: "accept",
+      target: cancelledRole,
+      version: view.version,
+      payload: { offer: offer.id, vacancy: former.seat },
+    },
+  });
+  expect(response.status()).toBe(409);
+  await button(page, "確認已接受並預留席位").click();
+  await expect(page.getByText("聘書 v1 · 已接受", { exact: true })).toHaveCount(
+    2,
+  );
+  const final = await current(),
+    hire = Object.values(final.state.placements).find(
+      (p) => p.id !== former.id,
+    );
+  expect(final.state.placements[former.id]).toEqual(former);
+  expect(hire.previous).toBeNull();
+  expect(hire.seat).not.toBe(former.seat);
 });
 
 test("same-day follow-ups open the selected candidate and party, reschedule or complete and return to My work", async ({
