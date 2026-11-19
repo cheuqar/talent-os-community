@@ -4,6 +4,8 @@
 
 Build the [agency architecture](05-agency-community-architecture.md) against the owner-selected scope in the [product handoff](04-community-talent-lifecycle-design.md). The numbered work packages below give dependency order and exit evidence. Existing project defaults, old seeded names, estimated row counts and previous roadmap completion claims need verification against the actual install. This handoff contains proposed work and acceptance criteria.
 
+Start with the [portfolio slice engineering contract](08-portfolio-slice-engineering-contract.md) for the client, optional hiring batch and opening workflow, capacity transitions and scoped historical reporting.
+
 ## Work packages
 
 | Order | Deliverable | Evidence for review |
