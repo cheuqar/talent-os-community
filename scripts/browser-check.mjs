@@ -1,0 +1,65 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { randomUUID } from "node:crypto";
+import { createServer } from "node:net";
+import { rm } from "node:fs/promises";
+import { setTimeout as wait } from "node:timers/promises";
+import { connect } from "../lib/store.mjs";
+import { seedDemo } from "../lib/fixture.mjs";
+const workspace = "check-" + randomUUID();
+process.env.TALENT_WORKSPACE = workspace;
+const db = connect();
+seedDemo(db);
+db.close();
+const probe = createServer();
+probe.listen(0, "127.0.0.1");
+await once(probe, "listening");
+const { port } = probe.address();
+await new Promise((resolve) => probe.close(resolve));
+const base = "http://127.0.0.1:" + port;
+const server = spawn(
+  process.execPath,
+  [
+    "node_modules/next/dist/bin/next",
+    "start",
+    "-H",
+    "127.0.0.1",
+    "-p",
+    String(port),
+  ],
+  { stdio: "inherit" },
+);
+const stopped = once(server, "exit");
+try {
+  let ready = false;
+  for (let i = 0; i < 100; i++) {
+    if (server.exitCode !== null) break;
+    try {
+      if ((await fetch(base + "/api/workspace?view=me")).status === 401) {
+        ready = true;
+        break;
+      }
+    } catch {}
+    await wait(200);
+  }
+  if (!ready)
+    throw Error(
+      "Build the app with npm run build before running browser checks.",
+    );
+  const runner = spawn(
+    process.execPath,
+    [
+      "node_modules/@playwright/test/cli.js",
+      "test",
+      "-c",
+      "tests/playwright.config.mjs",
+    ],
+    { stdio: "inherit", env: { ...process.env, TALENT_TEST_URL: base } },
+  );
+  const [code] = await once(runner, "exit");
+  process.exitCode = code ?? 1;
+} finally {
+  if (server.exitCode === null) server.kill("SIGTERM");
+  await stopped;
+  await rm("data/" + workspace, { recursive: true, force: true });
+}
