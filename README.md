@@ -5,6 +5,7 @@ A self-hosted workspace for agency consultants, covering client mandates, recrui
 ## Project documents
 
 - [Product and UX design](docs/specs/04-community-talent-lifecycle-design.md)
+- [Agency portfolio, hiring batches and headcount](docs/specs/07-agency-portfolio-and-batch-design.md)
 - [Architecture proposal](docs/specs/05-agency-community-architecture.md)
 - [Engineering handoff and acceptance scenarios](docs/specs/06-agency-community-engineering-handoff.md)
 

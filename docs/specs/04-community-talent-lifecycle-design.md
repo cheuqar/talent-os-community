@@ -4,6 +4,10 @@
 
 This proposal covers the agency workflow and a future in-house HR workflow. The current application has candidate and opening records, interview forms and summaries, a copilot, and a recorder with backup and retry. The work queue, broader pipeline and employee operations below describe the proposed experience. Existing records, evidence links, rubric snapshots and interview URLs must survive the transition.
 
+## How the agency organizes work
+
+A client can issue a standalone opening or a hiring batch spanning several roles. Each opening can authorize several hires. Use client → optional hiring batch → opening for navigation, seats for headcount, and candidate–opening applications for the pipeline. Today and team views cross these boundaries within the viewer’s grants. The [portfolio design](07-agency-portfolio-and-batch-design.md) specifies intake, ownership, exceptions and the twelve-seat reconciliation example.
+
 ## A manager's day
 
 At 09:00 a consultant sees a shortlist awaiting client feedback, an interview at 11:00 and an unconfirmed Monday start. Each row opens the relevant application or placement with one action. After a call, the consultant can record the outcome, assign the next action and return to the same filtered queue. A team lead can switch from Mine to Team to pick up work when a colleague is away.
@@ -13,7 +17,7 @@ At 09:00 a consultant sees a shortlist awaiting client feedback, an interview at
 | Destination | First view | What the consultant can finish here |
 |---|---|---|
 | Today | Overdue client responses, today’s interviews, start confirmations and placement check-ins | Prepare, review, assign, complete or defer a dated action. Show who owes whom a response. |
-| Clients & openings | Client contacts, active mandates and the consultant responsible for each | Agree the brief, open its pipeline, review a client-specific shortlist, export the approved submission and record the client’s response. |
+| Clients & openings | Client accounts with hiring batches and individual openings, authorized headcount, owners and overdue actions | Agree the brief, open its pipeline, review a client-specific shortlist, export the approved submission and record the client’s response. |
 | Candidates | Searchable talent pool with availability, source and last verification date | Review evidence, check for conflicting submissions and track each application independently. |
 | Placements | Accepted offers awaiting start, confirmed starts, due follow-ups and closed placements | Confirm or revise a start, record candidate and client feedback separately, assign an issue or close the follow-up. |
 | Reports | Openings waiting on feedback, time from submission to response, confirmed starts and overdue check-ins | Open the underlying permitted records with the same client, consultant and date filters. |
@@ -31,7 +35,7 @@ Example Today composition, using fictional entries:
     Upcoming
     Friday  Client check-in       Operations · Placement       Log follow-up
 
-The first empty workspace offers “Create opening” and an optional fictional demo. A cleared queue shows the next scheduled item. A failed save keeps the draft visible. After a concurrent edit, show what changed before letting the manager apply their version.
+The first empty workspace offers “Create opening” or “Add hiring batch” and an optional fictional demo. A cleared queue shows the next scheduled item. A failed save keeps the draft visible. After a concurrent edit, show what changed before letting the manager apply their version.
 
 ## Lifecycle and proposed release sequence
 
@@ -70,5 +74,6 @@ Provider references: [Pi SDK](https://docs.pi.dev/latest/sdk), [OpenAI model cat
 5. A consultant submitting to one client previews the recipient, version and evidence. Neither another client’s application history nor private interview notes appear in the exported pack.
 6. A recruiter records a candidate check-in and an outstanding client concern. Today shows the concern’s owner and due date. An early departure can reopen the search while preserving the original placement outcome.
 7. On a fresh install with no provider keys, a manager can create an opening, schedule an interview, record a human decision, and restore a backup using fictional records.
+8. A lead reconciles a three-role, twelve-seat batch and a standalone opening. A consultant assigned one role sees only that role’s permitted workload, totals and candidates. Exercise the exceptions in the portfolio design.
 
 The architect proposes architecture after product discussion, then reviews the engineer's implementation and verification results. The engineer implements the agreed slice and performs code review and regression checks. This chat performs the final end-user review with representative manager accounts and fictional records, including mobile and keyboard use. These are planned reviews; observations will be recorded after working software exists.

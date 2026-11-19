@@ -1,0 +1,83 @@
+# Organizing agency work as the portfolio grows
+
+Product design proposal for the first Community release. The owner identified single-client assignments and batches of openings as core agency workflows. The following operating rules and examples are proposed for review. They extend the [lifecycle design](04-community-talent-lifecycle-design.md), [architecture](05-agency-community-architecture.md) and [engineering handoff](06-agency-community-engineering-handoff.md). No production data or measured capacity is represented here.
+
+## What the review found
+
+The earlier design treated a mandate and an opening as interchangeable, gave each contact exactly one client, and tracked starts without a headcount denominator. A consultant could work an individual application but could not answer “Which part of my client's expansion request is behind?” One accepted offer could look like completion of a ten-person search. Simply adding folders would also hide cross-client workload and encourage duplicate candidate records.
+
+## Which record should a consultant create?
+
+| What arrives | Record and ownership | What stays independent |
+|---|---|---|
+| A company with its own hiring authority | One client account. Attach departments, locations, named contacts and an account lead. Optionally relate separately managed subsidiaries to a parent group. | The issuing client, its approved recipients and access grants. A group view is a filtered roll-up. A department/site is a filter unless it requires a separate account or restricted opening. |
+| A single job brief | Create the opening directly under the client. Ask for title, client reference if supplied, responsible consultant, target headcount or “to confirm”, and next action. | Batch is optional. The default view stays a one-opening workflow. |
+| One client request covering multiple roles | Create a *hiring batch* with a client reference, owner, shared brief, target dates and client coordinator. Add or attach same-client openings in a preview. | Each opening has exactly one client, at most one primary batch at a time, its own hiring manager, requirements, owner, dates and pipeline. Identical batch names across clients are valid. |
+| One role requiring several interchangeable hires | One opening with multiple authorized seats. Enter a number once. Show individual seats only when dates, allocations, holds or exceptions matter. | Different start waves can use separate seat dates. Split into separate openings when the client needs separate approvals, candidate decisions, confidential audiences or materially different terms/rubrics. Keep a link to the originating brief. |
+| Several files, candidates or actions | Attach each to the smallest appropriate business record. A batch can hold the common brief; an opening holds its JD version and rubric; an application holds interview feedback; a delivery holds its approved pack. | The talent pool has one person record and a separate application for each opening. Assignees, tags, folders and shared physical file bytes never determine access. |
+| A weekly shortlist or a list of related jobs across clients | Use a dated delivery manifest of approved application versions for one authorized audience, or a saved view over permitted openings. | A delivery batch is distinct from a hiring batch. A cross-client desk or industry view never becomes an issuing client or creates a right to share data. |
+
+Use stable IDs for relationships and short visible references for lookup. Names, email addresses, job titles and folder paths can change. Keep one primary filing path per opening while allowing saved views by team, recruiter, sector, skill, location, priority, date and status. Keep an unassigned queue with an accountable intake owner.
+
+## Worked example: one request, three roles, twelve seats
+
+Fictional North Pier Retail places its Autumn Expansion request. Its separate Finance Manager search has one seat and no batch.
+
+| Autumn Expansion opening | Authorized seats | Confirmed and currently filled | Accepted, pending start | Still to recruit |
+|---|---:|---:|---:|---:|
+| Store manager | 2 | 1 | 1 | 0 |
+| Sales associate | 8 | 3 | 2 | 3 |
+| Stock coordinator | 2 | 0 | 0 | 2 |
+| **Batch total** | **12** | **4** | **3** | **5** |
+
+The authorized client lead sees **two work groups, four openings and thirteen seats** across this batch and the standalone search. A consultant assigned only Sales sees the permitted opening and its eight seats. Show the scope of every total. Exclude restricted openings and counts from search suggestions, badges, AI responses and exports.
+
+Seat accounting for a known, fixed target: active authorized seats = currently filled + reserved for a pending start + available to recruit + held vacant. These four buckets are disjoint. Cancelled seats retain their change record outside the active target. Held seats in the example are zero. Offers issued but unanswered are pipeline exposure; flag competing live offers on the final seat. Accepting an offer reserves one available seat atomically; conflict or over-target acceptance needs explicit resolution. Confirmation moves that same seat to filled. Requisition headcount changes have effective dates, reasons and an actor. Reducing headcount below occupied/reserved capacity requires reconciliation before saving. Unknown or rolling targets display “target to confirm” or “ongoing”; report their counts separately and leave percentage completion undefined.
+
+A failed start releases its reservation. Early departure preserves the historical confirmed start and records the end of occupancy; route the vacancy for a decision to reopen or retire it. If reopened, a replacement carries a new placement ID linked to the vacancy. Two people can start successively in the same seat. Historical starts can therefore exceed current filled seats. Use distinct people for pool reach, applications for pipeline volume, openings for roles, and seat counts for hiring progress. Each metric drills into the same permitted records for the same period. Reconstruct period reports from effective-dated group membership and capacity changes; label a current-state view explicitly.
+
+## Navigation and day-to-day operations
+
+- **Create from context.** Client page offers “Add opening” and “Add hiring batch”. Batch intake accepts multiple role lines with separate headcounts, deadlines and owners. Preview created, linked, duplicate and invalid lines; ambiguous client references require a human choice. Submitted role lines carry stable intake IDs so retry resumes without duplicating successful rows. An inherited hiring manager, brief or due date is visible and overridable. Revising the shared brief previews affected openings and preserves accepted versions and existing submissions.
+- **Move from portfolio to work.** Clients & openings starts with recent/pinned clients and a searchable portfolio, including active batches, standalone openings, seats still to recruit and overdue actions. Client detail groups by batch plus “Individual openings”. Batch detail shows the role table above with owner, next deadline and blocker; opening detail shows its candidate pipeline and seat dates. Breadcrumbs and Back restore the previous query, filters and position. Mobile uses the same drill-down. Closed records remain searchable via an Archive filter.
+- **Use a cross-client queue.** Today groups related work by client/batch with one-click access to each application, due date and waiting-on party. Batch notes and a shared client reply can create one account follow-up; record a distinct outcome only for the roles/candidates the client named. Empty replies leave the unanswered items pending.
+- **Manage staff capacity.** Account lead owns the relationship, batch lead coordinates delivery, opening lead owns the shortlist, and a sourcer or interviewer may contribute to selected roles. Tasks have one accountable assignee, optional collaborators, due date, waiting-on party and handover notes. A desk manager sees unassigned roles, open seats by recruiter, overdue actions and interviews due this week. Separate urgent work, passive waiting and shared assignments; one opening gets one count in team totals. Reassignment previews future tasks, backup coverage and grants separately; historical actions and authorship stay intact. Removing an assignee triggers a decision on open tasks and access.
+- **Operate on many items safely.** Search by client aliases, external requisition ID and internal reference; paginate before opening a pipeline. Use recent items and saved filters instead of a permanently expanded account tree. Group/sort/filter and keyboard actions survive return navigation. Bulk assign, pause or archive displays selected scope, affected counts, exceptions and a preview. A retry applies only outstanding changes. Recheck grants and revisions for each target. Batch completion requires an explicit disposition for every active opening and outstanding task. Placement follow-ups can remain open after search work closes.
+- **Keep records in context.** Multi-opening pitch packs use one recipient, a reviewed version per item and permission for every opening. A contact may serve several departments or clients via explicit dated appointments; each send uses the intended client appointment and audience. Reuse a human-reviewed common interview excerpt only with source, approval and correct audience. Maintain private interviewer notes and client-visible files as separate items. Saved views, duplicate merges and switches to broader AI context recheck access.
+
+## Finding and reusing resources
+
+| Resource | How it is filed | How it is found and reused |
+|---|---|---|
+| Talent pool | Workspace person ID, source, visibility, dated availability and skills | Save a desk-specific search or shortlist. Revalidate stale availability and permission before a new submission. Moving between teams changes assignments, not identity. |
+| Contacts and communications | Client appointment, function, effective dates, and links to the relevant request, opening or application | One coordinator can cover a whole batch while a different manager interviews for one role. On contact departure retain the delivery snapshot and assign future communication to an active recipient. |
+| Briefs, templates and evidence | Agency templates, client instructions, shared batch brief, opening-specific rubric and application-specific evidence have separate scopes and versions | Show the effective brief and explicit overrides at the opening. If instructions conflict, flag the precise section for review. New defaults apply prospectively. |
+| People doing the work | Client lead, batch coordinator, opening lead and named task owners | A single consultant may fill all four roles for a small account. The same views support a specialist sourcing desk, interviewer and temporary cover. Delegation can expire. |
+| Vocabulary and archived work | Shared sector, function, region and skill filters, plus optional desk labels | Authorized stewards can merge spelling variants. Archived openings stay discoverable by external reference and former names. Cloning into a new search copies reviewed structure only. |
+
+## Exceptions and review cases
+
+| Case | Expected behavior and reviewer observation |
+|---|---|
+| One client asks for one role today and bundles it with two more tomorrow | Attach the existing opening to a new batch. Its ID, application URLs, stage, owner and delivery history survive. Past reports retain the grouping on their effective date. |
+| Parent company sponsors a drive across two subsidiaries | One batch per issuing account, related by a campaign label or authorized portfolio view. Each signs off its own recipients. A parent contact sees only expressly authorized accounts. |
+| Client, role and recruiter names recur | Search disambiguates by account, client reference, location and owner. Repeated intake IDs reselect their existing records. A human resolves duplicate account/person proposals and retains former references. |
+| Same job title across sites or shifts | Group interchangeable hires into seats with start dates; split independently decided roles into openings. Filters can still show the total across sites. |
+| Client places a confidential executive role in a visible batch | Only specifically granted users can see that opening, its evidence, existence and counts. Batch ownership alone does not grant visibility. Compare search, pagination, totals, AI and exported report for two different roles. |
+| Client freezes two vacant seats in a single role | Move two seats from available to held; other roles remain searchable. Surface pending interviews for disposition. Never broadcast cancellations or send messages implicitly. |
+| Two consultants accept offers for the last seat | Exactly one reservation succeeds at the current authorization. The other sees the conflict with their work preserved. Approval of more headcount or a different seat is a new action. |
+| One candidate applies to two jobs or declines just one | Keep one profile, two applications and independent stages. Flag duplicate representation before client delivery; disclose only permitted conflict detail. For a later attempt at the same opening, reopen with a dated cycle and keep old decisions; a genuinely new requisition gets a new application. |
+| One pack covers candidates for two openings; client replies about one | Delivery references exact versions, audience and items. Only the named item's application advances. Confidential siblings cannot be included by bulk selection. |
+| Batch is split, renamed, combined or assigned to another desk | Preview changed membership, owners and affected work. Preserve role IDs, approval snapshots and attributable history. Reorganize only within the issuing client. Corrections across clients involving deliveries require a restricted correction review; never reparent historical recipient records. |
+| A second hiring wave arrives for a previously closed campaign | Create a linked new batch/opening when it has a fresh authorization; optionally copy brief/templates with review. Start with empty seats, applications and deliveries. Evergreen targets remain visibly uncapped until the client commits slots. |
+| Consultant leaves mid-search | Reassign outstanding items, reserved placements and future check-ins; preserve the original source and delivery actor. Team members see new work only after appropriate grants. No orphan tasks. |
+| Offer accepted, start delayed, candidate does not join | Preserve one pending reservation during delay; adjust unfinished relative check-ins. Failed start contributes zero historical starts and releases the seat once even after a retry. |
+| One of two confirmed hires leaves early and is replaced | Historic starts increase to three when the replacement starts; currently filled stays at two. Keep both placements and each party’s follow-ups. Any guarantee or fee is a separate commercial decision. |
+| Archive a client while an issue or check-in is outstanding | Show dependencies and require assignment or explicit closure. Archive hides routine navigation while authorized historical records and open obligations remain reachable. Personal-data erasure follows a separate process. |
+| Hundreds of clients and thousands of openings | Exercise a fictional portfolio with similar titles, mixed grants and archived clients. Retrieve an external reference, resume a saved view, bulk reassign a filtered subset, and reconcile every KPI to the visible drill-down. Record measured list/search latency and pagination stability on the agreed reference machine before setting a release threshold. |
+
+## Release decisions
+
+**Core first release.** Direct and batched intake, client/contact scope, opening-level ownership, multi-seat targets and reservations, shared candidate identity, per-opening applications and deliveries, scoped roll-ups, filtered lists, assignment/handover, archive and exceptional placement outcomes. Shared screens must expose the individual records behind a batch action. Include the worked example and restricted-user variant in end-user acceptance.
+
+**Growth extensions.** Cross-account campaign workspaces, configurable staffing forecasts, import integrations, and full agency billing/guarantee workflows can build on these identities. Basic grouping, separate permissions and start/seat history are needed from the first release. Product questions to validate with agencies include whether the client issues a formal batch ID, whether agencies may issue more offers than authorized seats, and whether headcount is usually allocated per site, shift or start wave.
