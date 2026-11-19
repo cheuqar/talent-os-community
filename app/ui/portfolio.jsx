@@ -366,6 +366,41 @@ function Attach({ batch, client, name }) {
     </details>
   );
 }
+function recordLabels(records) {
+  const unique = new Map(records.map((r) => [r.id, r]));
+  const names = new Map();
+  for (const r of unique.values())
+    names.set(r.name, (names.get(r.name) || 0) + 1);
+  const labels = new Map();
+  for (const r of unique.values()) {
+    const parts = [r.name];
+    if (r.ref) parts.push(r.ref);
+    if (!r.ref || names.get(r.name) > 1) {
+      let size = 6;
+      while (
+        size < r.id.length &&
+        [...unique.keys()].some(
+          (id) => id !== r.id && id.slice(-size) === r.id.slice(-size),
+        )
+      )
+        size++;
+      parts.push("#" + r.id.slice(-size));
+    }
+    labels.set(r.id, parts.join(" · "));
+  }
+  return labels;
+}
+function containerLabels(clients, batches) {
+  const accounts = recordLabels([
+    ...clients,
+    ...batches.flatMap((b) => (b.parent ? [b.parent] : [])),
+  ]);
+  const jobs = recordLabels(batches);
+  for (const b of batches)
+    if (b.parent)
+      jobs.set(b.id, accounts.get(b.parent.id) + " / " + jobs.get(b.id));
+  return { accounts, jobs };
+}
 export function Management({ me }) {
   const r = useData("management");
   const [query, setQuery] = useState(""),
@@ -374,6 +409,7 @@ export function Management({ me }) {
     [x.name, x.ref].some((v) => v.toLowerCase().includes(query.toLowerCase()));
   const clients = (r.data?.clients || []).filter(matches),
     batches = (r.data?.batches || []).filter(matches);
+  const labels = containerLabels(r.data?.clients || [], r.data?.batches || []);
   const size = 10;
   return (
     <>
@@ -411,9 +447,8 @@ export function Management({ me }) {
             {clients.slice(page * size, (page + 1) * size).map((c) => (
               <li key={c.id}>
                 <Link view="client" params={{ id: c.id }}>
-                  {c.name}
+                  {labels.accounts.get(c.id)}
                 </Link>
-                <span>{c.ref}</span>
               </li>
             ))}
           </ul>
@@ -422,11 +457,9 @@ export function Management({ me }) {
             {batches.slice(page * size, (page + 1) * size).map((b) => (
               <li key={b.id}>
                 <Link view="batch" params={{ id: b.id }}>
-                  {b.name}
+                  {labels.jobs.get(b.id)}
                 </Link>
-                <span>
-                  {b.ref} · {b.status === "active" ? "進行中" : txt[b.status]}
-                </span>
+                <span>{b.status === "active" ? "進行中" : txt[b.status]}</span>
               </li>
             ))}
           </ul>
@@ -517,6 +550,9 @@ export function Intake({ q, me }) {
         / 職位接單
       </div>
       <h1>新增職位</h1>
+      {parent.data && !parent.data.canWrite && (
+        <p>提交後，你可管理本次建立的職位。</p>
+      )}
       <form onSubmit={submit}>
         {lines.map((x, i) => {
           const result = results?.find((r) => r.line === x.line),
@@ -546,7 +582,7 @@ export function Intake({ q, me }) {
                   value={x.batch}
                   onChange={(e) => edit("batch", e.target.value)}
                   options={[
-                    ["", "獨立職位"],
+                    ...(parent.data?.canWrite ? [["", "獨立職位"]] : []),
                     ...batches.map((b) => [b.id, b.name]),
                   ]}
                 />
@@ -663,9 +699,19 @@ export function Intake({ q, me }) {
     </>
   );
 }
-export function Work({ me }) {
+function taskContext(t) {
+  return [
+    t.client && [t.client.name, t.client.ref].filter(Boolean).join(" · "),
+    t.batch && [t.batch.name, t.batch.ref].filter(Boolean).join(" · "),
+    t.title,
+    t.ref || "#" + t.opening.slice(-6),
+  ]
+    .filter(Boolean)
+    .join(" / ");
+}
+export function Work({ me, q }) {
   const r = useData("work");
-  const [mine, set] = useState(false);
+  const mine = q.mine === "1";
   const rows = r.data?.filter((t) => !mine || t.owner === me.id);
   return (
     <>
@@ -674,7 +720,7 @@ export function Work({ me }) {
         type="checkbox"
         label="只顯示我負責的跟進"
         checked={mine}
-        onChange={(e) => set(e.target.checked)}
+        onChange={(e) => to("work", e.target.checked ? { mine: "1" } : {})}
       />
       {!rows ? (
         <ErrorOrLoading result={r} />
@@ -683,11 +729,15 @@ export function Work({ me }) {
           {rows.map((t) => (
             <li key={t.id}>
               <span>
-                <Link view="opening" params={{ id: t.opening }}>
-                  {t.title}
+                <Link
+                  view="followup"
+                  params={{ id: t.opening, task: t.id, mine: q.mine }}
+                >
+                  {t.candidate} · {txt[t.party]}跟進
                 </Link>
+                <small>{taskContext(t)}</small>
                 <small>
-                  {txt[t.party]}跟進 · {t.owner}
+                  聯絡對象 · {t.contact}　負責人 · {t.ownerName}
                 </small>
               </span>
               <time>{t.due}</time>
@@ -696,6 +746,65 @@ export function Work({ me }) {
           {!rows.length && <li>沒有待辦跟進。</li>}
         </ul>
       )}
+    </>
+  );
+}
+export function Followup({ q }) {
+  const [revision, refresh] = useState(0),
+    r = useData("followup", { id: q.id, task: q.task }, revision);
+  if (!r.data) return <ErrorOrLoading result={r} />;
+  const t = r.data,
+    back = q.mine === "1" ? { mine: "1" } : {};
+  const commit = async (d, id) => {
+    await send("task", t.opening, { task: t.id, ...d }, id, t.version);
+    to("work", back);
+  };
+  return (
+    <>
+      <div className="crumb">
+        <Link view="work" params={back}>
+          返回待辦跟進
+        </Link>
+      </div>
+      <h1>
+        {t.candidate} · {txt[t.party]}跟進
+      </h1>
+      <p>{taskContext(t)}</p>
+      <p>
+        聯絡對象 · {t.contact}　負責人 · {t.ownerName}
+      </p>
+      <p>
+        跟進日期 · {t.due}　申請第 {t.cycle} 輪 · {txt[t.placementStatus]}
+      </p>
+      {t.done ? (
+        <Note>已完成跟進。</Note>
+      ) : (
+        t.canWrite && (
+          <>
+            <Form
+              submit="完成跟進並返回"
+              run={commit}
+              onConflict={() => refresh((v) => v + 1)}
+            />
+            <Form
+              submit="儲存新日期並返回"
+              run={commit}
+              onConflict={() => refresh((v) => v + 1)}
+            >
+              <Field
+                label="新跟進日期"
+                name="date"
+                defaultValue={t.due}
+                type="date"
+                required
+              />
+            </Form>
+          </>
+        )
+      )}
+      <Link view="opening" params={{ id: t.opening }}>
+        查看職位
+      </Link>
     </>
   );
 }
@@ -717,6 +826,10 @@ export function Reports({ q }) {
       historical: "1",
     }),
     r = useData("report", params);
+  const labels = containerLabels(
+    options.data?.clients || [],
+    options.data?.batches || [],
+  );
   return (
     <>
       <h1>招聘報表</h1>
@@ -752,7 +865,10 @@ export function Reports({ q }) {
           }}
           options={[
             ["", "所有可見客戶"],
-            ...(options.data?.clients || []).map((c) => [c.id, c.name]),
+            ...(options.data?.clients || []).map((c) => [
+              c.id,
+              labels.accounts.get(c.id),
+            ]),
           ]}
         />
         <Select
@@ -764,7 +880,7 @@ export function Reports({ q }) {
             ["", "所有可見批次及獨立職位"],
             ...(options.data?.batches || []).map((b) => [
               b.id,
-              b.name + (b.ref ? " · " + b.ref : ""),
+              labels.jobs.get(b.id),
             ]),
           ]}
         />

@@ -7,14 +7,16 @@ import {
   Problem,
   requireThat as check,
 } from "../../../lib/store.mjs";
-import { user, clientAccess, batchAccess } from "../../../lib/scope.mjs";
+import { user, clientAccess } from "../../../lib/scope.mjs";
 import {
   portfolio,
   detail,
   directory,
   catalog,
+  containerDetail,
   candidates,
   work,
+  followup,
   report,
   options,
 } from "../../../lib/read.mjs";
@@ -54,32 +56,16 @@ export async function GET(request) {
           case "management":
             return catalog(db, a);
           case "client":
-            check(clientAccess(db, a, q.id), "沒有此項操作權限。", 403);
-            return {
-              ...db.prepare("SELECT * FROM clients WHERE id=?").get(q.id),
-              canWrite: !!clientAccess(db, a, q.id, true),
-            };
-          case "batch": {
-            check(batchAccess(db, a, q.id), "沒有此項操作權限。", 403);
-            const { client, ...b } = db
-              .prepare("SELECT * FROM batches WHERE id=?")
-              .get(q.id);
-            const parent = clientAccess(db, a, client)
-              ? db.prepare("SELECT id,name FROM clients WHERE id=?").get(client)
-              : null;
-            return {
-              ...b,
-              client: parent?.id,
-              parent,
-              canWrite: !!batchAccess(db, a, q.id, true),
-            };
-          }
+          case "batch":
+            return containerDetail(db, a, q.view, q.id);
           case "options":
             return options(db, a, q);
           case "opening":
             return detail(db, a, q.id);
           case "people":
             return candidates(db, a);
+          case "followup":
+            return followup(db, a, q.id, q.task);
           case "work":
             return work(db, a);
           case "report":
@@ -146,7 +132,7 @@ export async function POST(request) {
       return reply({ ok: true });
     }
     if (body.action === "intake" || body.action === "preview") {
-      check(clientAccess(db, a, body.client, true), "沒有此項操作權限。", 403);
+      check(clientAccess(db, a, body.client), "沒有此項操作權限。", 403);
       const run = () =>
         intakeLines(db, a, body.client, body.request, body.lines);
       if (body.action === "intake") return reply(run());

@@ -29,7 +29,7 @@ The demo command seeds an empty workspace. An existing workspace retains its dat
 1. Open North Pier Retail in the client portfolio. Autumn Expansion groups three openings. Finance Manager is an individual opening. Search by client name, job title or client reference at the top of the portfolio.
 2. Add an opening under the client, or open a batch to add several role lines. Preview the selected lines, correct invalid rows and submit. A matching client reference lets you choose an existing opening or confirm a separate search. From a batch, choose an existing opening by name to preview and confirm a move.
 3. Open a role to add a candidate or select a previously visible person. Approve an offer with its terms, expiry and planned start. Record acceptance to reserve capacity. Confirm the actual start in the placements tab. A pause blocks new reservations and keeps existing placements available for follow-up.
-4. Use the seats tab to change the target, hold or release vacancies, revise the brief, hand over work, or close recruitment. Unknown and rolling targets track actual allocations. A departure holds a fixed vacancy until a consultant releases or retires it. The follow-up list includes assigned work on archived openings.
+4. Use the seats tab to change the target, hold or release vacancies, revise the brief, hand over work, or close recruitment. Unknown and rolling targets track actual allocations. A departure holds a fixed vacancy until a consultant releases or retires it. The follow-up list includes assigned work on archived openings. Select a candidate’s follow-up to see the contact, responsible consultant and due date. Complete it or reschedule it to return to the same queue.
 5. Use the report to select the client, batch and Hong Kong date interval. The end date is exclusive. Closing balances use membership at period end. Actual starts use membership at the time of the start. An optional knowledge cutoff reproduces the facts recorded by that time.
 
 In the initial demo the lead sees **13 fixed seats across four openings**. Autumn Expansion has **12 seats** comprising four filled, three reserved, five available and zero held. The sales consultant sees eight seats comprising three filled, two reserved and three available.
@@ -52,10 +52,12 @@ Enter a password of at least 12 characters at the silent prompt. Sign in as the 
 ```sh
 npm run workspace -- grant consultant opening OPENING_ID manage
 npm run workspace -- grant reviewer client CLIENT_ID read
+npm run workspace -- grant coordinator client CLIENT_ID label
+npm run workspace -- grant coordinator batch BATCH_ID manage
 npm run workspace -- revoke consultant opening OPENING_ID
 ```
 
-Restricted openings need an explicit opening grant, including for administrators. A client grant covers ordinary openings. Batch management, task ownership and assignment alone do not grant access to confidential openings. Login sessions expire after 12 hours.
+Restricted openings need an explicit opening grant, including for administrators. Client read and manage grants cover ordinary openings. A label grant provides the record name and references for navigation. A batch manager with client navigation access can create openings in that batch and receives management access to each opening they create. Batch management, task ownership and assignment alone do not grant access to confidential openings. Before removing the last management grant for a consultant with pending placements or unfinished follow-ups, hand over or resolve that work. Login sessions expire after 12 hours.
 
 The SQLite file is `data/<workspace>/portfolio.sqlite`. Keep the workspace directory private. For an offline backup, stop all writers and copy the entire workspace directory. Restore the copy under a fresh workspace name, then start the server with that name. This release covers local portfolio and placement operations. Client delivery packs, interview recording and hosted multi-organization deployment are outside its feature set.
 

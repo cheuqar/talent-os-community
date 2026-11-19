@@ -1,7 +1,14 @@
 "use client";
 import { useState, useEffect } from "react";
 import { Link, Icon, Field, Form, Note, api } from "./common";
-import { Portfolio, Management, Work, Reports, Intake } from "./portfolio";
+import {
+  Portfolio,
+  Management,
+  Work,
+  Followup,
+  Reports,
+  Intake,
+} from "./portfolio";
 import Opening from "./opening";
 const nav = [
   ["portfolio", "客戶與職位"],
@@ -61,7 +68,12 @@ export default function Workspace() {
   if (me === undefined) return <p className="loading">載入工作區…</p>;
   if (!me) return <Login onLogin={session} />;
   const view = q.view || "portfolio",
-    area = nav.some(([v]) => v === view) ? view : "portfolio";
+    area =
+      view === "followup"
+        ? "work"
+        : nav.some(([v]) => v === view)
+          ? view
+          : "portfolio";
   return (
     <div className="shell">
       <aside>
@@ -105,7 +117,9 @@ export default function Workspace() {
         ) : view === "manage" ? (
           <Management me={me} />
         ) : view === "work" ? (
-          <Work me={me} />
+          <Work me={me} q={q} />
+        ) : view === "followup" ? (
+          <Followup q={q} />
         ) : view === "report" ? (
           <Reports q={q} />
         ) : view === "intake" ? (

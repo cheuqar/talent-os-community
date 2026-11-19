@@ -197,15 +197,24 @@ export default function Opening({ id }) {
                           form(
                             "accept",
                             o.mode !== "fixed" &&
-                              seats.some((x) => x.state === "retired") ? (
+                              o.replacementVacancies.length > 0 ? (
                               <Select
                                 label="替補空缺（選填）"
                                 name="vacancy"
                                 options={[
                                   ["", "新增安置"],
-                                  ...seats
-                                    .filter((x) => x.state === "retired")
-                                    .map((x) => [x.id, x.id]),
+                                  ...o.replacementVacancies.map((id) => {
+                                    const prior =
+                                      s.placements[s.seats[id].lastPlacement];
+                                    return [
+                                      id,
+                                      person(prior.cycle) +
+                                        " · " +
+                                        txt[prior.state] +
+                                        " · " +
+                                        prior.ended,
+                                    ];
+                                  }),
                                 ]}
                               />
                             ) : o.mode === "fixed" && o.available > 1 ? (
@@ -475,7 +484,9 @@ export default function Opening({ id }) {
                             ["", "選擇空缺"],
                             ...seats
                               .filter((x) =>
-                                ["available", "retired"].includes(x.state),
+                                o.mode === "fixed"
+                                  ? x.state === "available"
+                                  : o.replacementVacancies.includes(x.id),
                               )
                               .map((x) => [x.id, x.id]),
                           ]}

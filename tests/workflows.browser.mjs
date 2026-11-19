@@ -70,10 +70,10 @@ test("manager follows named drilldowns and report filters; no private IDs needed
     .fill(new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10));
   await page
     .getByLabel("客戶", { exact: true })
-    .selectOption({ label: "North Pier Retail" });
-  await page
-    .getByLabel("招聘批次")
-    .selectOption({ label: "Autumn Expansion · AE-26" });
+    .selectOption({ label: "North Pier Retail · NPR" });
+  await page.getByLabel("招聘批次").selectOption({
+    label: "North Pier Retail · NPR / Autumn Expansion · AE-26",
+  });
   await button(page, "檢視報表").click();
   await expect(page.locator(".metrics strong")).toHaveText([
     "12",
@@ -208,7 +208,9 @@ test("manager creates an empty client and batch, previews partial intake and han
   await page.getByLabel("職位名稱").fill("Dispatcher");
   await button(page, "加入另一職位").click();
   await button(page, "預覽接單").click();
-  await expect(page.locator("fieldset").nth(1).getByRole("alert")).toContainText("職位名稱");
+  await expect(
+    page.locator("fieldset").nth(1).getByRole("alert"),
+  ).toContainText("職位名稱");
   await button(page, "確認提交已選項目").click();
   await expect(link(page, "開啟職位")).toHaveCount(1);
   await page.getByLabel("職位名稱").nth(1).fill("Planner");

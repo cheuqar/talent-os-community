@@ -27,17 +27,11 @@ try {
       table && db.prepare("SELECT 1 FROM " + table + " WHERE id=?").get(target),
       "Unknown scope.",
     );
-    if (cmd === "grant") {
-      check(["read", "manage"].includes(level), "Choose read or manage.");
-      grant(db, actor, kind, target, level);
-    } else
-      db.prepare(
-        "DELETE FROM grants WHERE actor=? AND kind=? AND target=?",
-      ).run(actor, kind, target);
+    grant(db, actor, kind, target, cmd === "revoke" ? null : level);
     console.log("Access updated.");
   } else
     throw new Error(
-      "Usage: npm run workspace -- demo | user ID NAME [--admin] | grant ID TYPE TARGET read|manage | revoke ID TYPE TARGET",
+      "Usage: npm run workspace -- demo | user ID NAME [--admin] | grant ID TYPE TARGET label|read|manage | revoke ID TYPE TARGET",
     );
 } catch (e) {
   console.error(e.message);
