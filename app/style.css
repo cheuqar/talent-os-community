@@ -500,3 +500,26 @@ fieldset {
 .modeLine {
   display: block;
 }
+
+.org-picker {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  margin: 0.75rem 0;
+  color: #38554d;
+}
+.org-picker select {
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #aebfb8;
+  border-radius: 0.4rem;
+  background: white;
+  color: #173c32;
+  font: inherit;
+  font-weight: 600;
+}
+@media (max-width: 760px) {
+  aside .org-picker {
+    grid-column: 1 / -1;
+  }
+}

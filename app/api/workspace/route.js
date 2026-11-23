@@ -1,6 +1,6 @@
+import { organizationSession } from "../../../lib/organizations.mjs";
 import { cookies } from "next/headers";
 import {
-  connect,
   actor,
   login,
   hash,
@@ -42,9 +42,12 @@ function failure(e) {
   return reply({ error: "未能儲存或讀取資料。請再試一次。" }, 500);
 }
 export async function GET(request) {
-  const db = connect();
+  let db, cookie;
   try {
-    const a = actor(db, (await cookies()).get("talent_session")?.value);
+    ({ db, cookie } = organizationSession(
+      request.headers.get("x-talent-organization"),
+    ));
+    const a = actor(db, (await cookies()).get(cookie)?.value);
     const q = Object.fromEntries(new URL(request.url).searchParams);
     return reply(
       db.transaction(() => {
@@ -82,12 +85,15 @@ export async function GET(request) {
   } catch (e) {
     return failure(e);
   } finally {
-    db.close();
+    db?.close();
   }
 }
 export async function POST(request) {
-  const db = connect();
+  let db, cookie;
   try {
+    ({ db, cookie } = organizationSession(
+      request.headers.get("x-talent-organization"),
+    ));
     const origin = request.headers.get("origin");
     check(
       !origin || new URL(origin).host === request.headers.get("host"),
@@ -115,7 +121,7 @@ export async function POST(request) {
         401,
       );
       const token = login(db, body.user, body.password);
-      jar.set("talent_session", token, {
+      jar.set(cookie, token, {
         httpOnly: true,
         sameSite: "strict",
         secure: new URL(request.url).protocol === "https:",
@@ -124,11 +130,11 @@ export async function POST(request) {
       });
       return reply({ ok: true });
     }
-    const token = jar.get("talent_session")?.value,
+    const token = jar.get(cookie)?.value,
       a = actor(db, token);
     if (body.action === "logout") {
       db.prepare("DELETE FROM sessions WHERE token=?").run(hash(token));
-      jar.delete("talent_session");
+      jar.delete(cookie);
       return reply({ ok: true });
     }
     if (body.action === "intake" || body.action === "preview") {
@@ -154,6 +160,6 @@ export async function POST(request) {
   } catch (e) {
     return failure(e);
   } finally {
-    db.close();
+    db?.close();
   }
 }

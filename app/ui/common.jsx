@@ -67,16 +67,18 @@ export const time = (v) =>
 export const stamp = (v) =>
   v ? new Date(v + ":00+08:00").toISOString() : undefined;
 export async function api(view, params = {}, body) {
+  const org = location.pathname.match(/^\/org\/([A-Za-z0-9_-]+)\/?$/)?.[1];
+  const headers = org ? { "x-talent-organization": org } : {};
   const response = await fetch(
     "/api/workspace" + url(view, params),
     body
       ? {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { ...headers, "Content-Type": "application/json" },
           body: JSON.stringify(body),
           cache: "no-store",
         }
-      : { cache: "no-store" },
+      : { headers, cache: "no-store" },
   );
   const data = await response.json();
   if (!response.ok) {
@@ -260,6 +262,7 @@ export function ErrorOrLoading({ result }) {
 }
 export function Icon({ name }) {
   const paths = {
+    talents: "M15 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0 M5 20v-2a7 7 0 0 1 14 0v2z",
     portfolio: "M3 7h7l2 2h9v11H3z M3 7V5h7l2 2h8v2",
     work: "M4 6h16v14H4z M8 3v6 M16 3v6 M4 11h16",
     report: "M4 20V5 M4 20h17 M8 17v-5 M13 17V7 M18 17v-8",

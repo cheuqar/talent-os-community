@@ -1,6 +1,15 @@
 "use client";
 import { useState, useEffect } from "react";
-import { Link, Icon, Field, Form, Note, api } from "./common";
+import {
+  Link,
+  Icon,
+  Field,
+  Form,
+  Note,
+  api,
+  useData,
+  ErrorOrLoading,
+} from "./common";
 import {
   Portfolio,
   Management,
@@ -12,17 +21,60 @@ import {
 import Opening from "./opening";
 const nav = [
   ["portfolio", "客戶與職位"],
+  ["talents", "人才名冊"],
   ["work", "待辦跟進"],
   ["report", "招聘報表"],
   ["manage", "客戶管理"],
 ];
-function Login({ onLogin }) {
+function OrganizationPicker({ profiles, active }) {
+  if (!profiles.length) return null;
+  return (
+    <label className="org-picker">
+      所屬機構
+      <select
+        value={active}
+        onChange={(e) => location.assign("/org/" + e.target.value)}
+      >
+        {profiles.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+function TalentList() {
+  const result = useData("people");
+  return (
+    <>
+      <h1>人才名冊</h1>
+      {result.data ? (
+        <>
+          <p>{result.data.length} 位可見人才</p>
+          <ul className="rows">
+            {result.data.map((p) => (
+              <li key={p.id}>{p.name}</li>
+            ))}
+          </ul>
+          {!result.data.length && (
+            <p>此機構暫無可見人才。可從職位頁新增候選人。</p>
+          )}
+        </>
+      ) : (
+        <ErrorOrLoading result={result} />
+      )}
+    </>
+  );
+}
+function Login({ onLogin, picker }) {
   return (
     <main className="sign">
       <div className="brand">
         <i /> Talent OS
       </div>
       <h1>登入招聘工作區</h1>
+      {picker}
       <Form
         submit="登入"
         run={async (d) => {
@@ -48,7 +100,8 @@ function Login({ onLogin }) {
     </main>
   );
 }
-export default function Workspace() {
+export default function Workspace({ profiles = [], active = "" }) {
+  const picker = <OrganizationPicker profiles={profiles} active={active} />;
   const [me, setMe] = useState(undefined),
     [q, setQ] = useState({}),
     [error, setError] = useState("");
@@ -66,7 +119,7 @@ export default function Workspace() {
   }, []);
   if (error) return <Note error>{error}</Note>;
   if (me === undefined) return <p className="loading">載入工作區…</p>;
-  if (!me) return <Login onLogin={session} />;
+  if (!me) return <Login onLogin={session} picker={picker} />;
   const view = q.view || "portfolio",
     area =
       view === "followup"
@@ -77,11 +130,12 @@ export default function Workspace() {
   return (
     <div className="shell">
       <aside>
-        <a className="brand" href="/">
+        <a className="brand" href={active ? "/org/" + active : "/"}>
           <i />
           Talent OS
         </a>
         <span className="edition">Community Edition</span>
+        {picker}
         <nav aria-label="主要導覽">
           {nav.map(([v, l]) => (
             <Link
@@ -100,7 +154,7 @@ export default function Workspace() {
             className="plain"
             onClick={async () => {
               await api("", {}, { action: "logout" });
-              location.replace("/");
+              location.replace(location.pathname);
             }}
           >
             登出
@@ -112,7 +166,9 @@ export default function Workspace() {
           <span>招聘工作區</span>
           <span>香港時間</span>
         </header>
-        {view === "opening" ? (
+        {view === "talents" ? (
+          <TalentList />
+        ) : view === "opening" ? (
           <Opening id={q.id} />
         ) : view === "manage" ? (
           <Management me={me} />

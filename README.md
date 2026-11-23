@@ -61,6 +61,21 @@ Restricted openings need an explicit opening grant, including for administrators
 
 The SQLite file is `data/<workspace>/portfolio.sqlite`. Keep the workspace directory private. For an offline backup, stop all writers and copy the entire workspace directory. Restore the copy under a fresh workspace name, then start the server with that name. This release covers local portfolio and placement operations. Client delivery packs, interview recording and hosted multi-organization deployment are outside its feature set.
 
+## Organization profiles on a local installation
+
+A profile selects a whole SQLite workspace. Each organization has its own accounts, sessions, clients, talent and activity. The talent directory shows people from openings the signed-in user can access.
+
+To label an existing installation, point the first profile at its existing workspace directory. Existing people and their applications keep their IDs. Provision any additional workspaces and accounts with the workspace command above. In the default installation, save the registry as `data/local/organizations.json` (or under the directory selected by `TALENT_WORKSPACE`):
+
+```json
+[
+  {"id": "north", "name": "North Agency", "workspace": "local"},
+  {"id": "south", "name": "South Agency", "workspace": "south"}
+]
+```
+
+The home page opens the first profile. The organization selector opens the chosen profile at its own URL. Sign in separately the first time you open each one. Profile names are visible on the local sign-in page. Keep the registry, databases and interview demo content in ignored local storage. With no registry, the original single-workspace setup remains available.
+
 ## Run the checks
 
 ```sh
