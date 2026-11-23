@@ -18,12 +18,14 @@ import {
   Reports,
   Intake,
 } from "./portfolio";
+import Documents from "./documents";
 import Opening from "./opening";
 const nav = [
   ["portfolio", "客戶與職位"],
   ["talents", "人才名冊"],
   ["work", "待辦跟進"],
   ["report", "招聘報表"],
+  ["documents", "客戶及職位文件"],
   ["manage", "客戶管理"],
 ];
 function OrganizationPicker({ profiles, active }) {
@@ -166,7 +168,9 @@ export default function Workspace({ profiles = [], active = "" }) {
           <span>招聘工作區</span>
           <span>香港時間</span>
         </header>
-        {view === "talents" ? (
+        {view === "documents" ? (
+          <Documents />
+        ) : view === "talents" ? (
           <TalentList />
         ) : view === "opening" ? (
           <Opening id={q.id} />

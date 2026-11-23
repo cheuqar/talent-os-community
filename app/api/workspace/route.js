@@ -1,3 +1,4 @@
+import { documents } from "../../../lib/documents.mjs";
 import { organizationSession } from "../../../lib/organizations.mjs";
 import { cookies } from "next/headers";
 import {
@@ -52,6 +53,10 @@ export async function GET(request) {
     return reply(
       db.transaction(() => {
         switch (q.view) {
+          case "documents":
+            return documents(db, a);
+          case "document":
+            return documents(db, a, q.id || "-1");
           case "me":
             return user(db, a);
           case "directory":
