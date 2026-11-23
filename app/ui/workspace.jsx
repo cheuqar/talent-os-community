@@ -56,7 +56,21 @@ function TalentList() {
           <p>{result.data.length} 位可見人才</p>
           <ul className="rows">
             {result.data.map((p) => (
-              <li key={p.id}>{p.name}</li>
+              <li key={p.id}>
+                {p.headline || p.background ? (
+                  <details>
+                    <summary>
+                      {p.name}
+                      {p.headline && <small>{p.headline}</small>}
+                    </summary>
+                    <p style={{ whiteSpace: "pre-line" }}>
+                      {p.background || p.headline}
+                    </p>
+                  </details>
+                ) : (
+                  p.name
+                )}
+              </li>
             ))}
           </ul>
           {!result.data.length && (
