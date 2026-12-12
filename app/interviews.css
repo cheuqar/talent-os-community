@@ -206,6 +206,19 @@
   width: 100%;
   resize: vertical;
 }
+.iv-speaker-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.iv-speaker-fields :is(input, select) {
+  min-width: 0;
+  width: 100%;
+}
+.iv-speaker small {
+  font-weight: 400;
+  margin-top: 3px;
+}
 .iv-bounds,
 .iv-rename form,
 .iv-rename label {

@@ -941,6 +941,26 @@ fieldset {
 .sign .language-picker {
   margin: 12px 0 20px;
 }
+.organization-chooser nav {
+  display: grid;
+  gap: 8px;
+}
+.organization-chooser nav a {
+  justify-content: space-between;
+  border: 1px solid var(--line);
+  padding: 13px 16px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.organization-chooser nav a:hover {
+  background: var(--soft);
+  border-color: var(--teal);
+}
+.organization-chooser .language-picker {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin: 24px 0 0;
+}
 @media (max-width: 760px) {
   .sidebar {
     grid-template-columns: minmax(0, 1fr) auto;

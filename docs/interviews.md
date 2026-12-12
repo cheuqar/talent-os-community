@@ -8,7 +8,8 @@ Open **Interviews** from the main menu, an opening or an applicant's profile. Th
 2. Confirm that all participants agreed to recording, local transcription and speaker grouping. Changing the opening, person or file clears that confirmation. To record live, choose **Start recording**, allow microphone access and choose **Stop recording** when finished. The browser records the start time. Use a loopback or HTTPS address.
 3. Play the preview and choose **Save recording only** or **Save and transcribe**. The workspace saves the original recording first. Repeating the same upload for the same application reopens the existing record unless it was withdrawn. WAV, MP3, M4A, WebM, OGG and FLAC files up to 128 MiB are accepted. Browser playback depends on codec support.
 4. Select a timestamp to replay a passage. Choose **Edit and review** to correct words, speaker names and times. **Rename a speaker throughout** changes all occurrences of a label. Verify every turn, especially where voices overlap or a speaker switches languages. Automated labels only group similar voices within this recording. The worker does not maintain a voiceprint directory. When Chinese text is normalized to Hong Kong Traditional Chinese, **Show original recognition** shows the original recognition in that machine draft.
-5. **Save draft** saves an unreviewed revision. **Mark as reviewed** marks the latest revision as reviewed. A new draft or transcription keeps earlier versions and requires a new review. Only a current, reviewed excerpt can be selected in the [recruiter assistant](assistant.md), where external sharing needs a separate confirmation.
+5. Check the role beside each speaker. Choose **Candidate**, **Interviewer** or **Unidentified**. A matching name or a role label suggests an initial choice. Use **Unidentified** whenever the voice is unclear.
+6. **Save draft** saves an unreviewed revision. **Mark as reviewed** records the speaker roles in that version. Renaming an applicant later leaves those roles unchanged. Older reviews without saved roles recognize only explicit role labels. A new draft or transcription keeps earlier versions and requires a new review. Only a current, reviewed excerpt can be selected in the [recruiter assistant](assistant.md), where external sharing needs a separate confirmation.
 
 ## Withdraw or correct a recording
 
@@ -17,7 +18,7 @@ If someone withdraws consent or a recording was filed against the wrong applicat
 Opening managers can use **Withdrawn recordings** to identify the record by its date, previous association and withdrawal reason. This queue has no playback or transcript preview. Keep the record withdrawn until you have fresh consent. Select the intended opening and applicant and confirm the new consent.
 
 - Restoring to the same application creates an unreviewed draft. Check it again before marking it as reviewed.
-- Correcting to another application requires management rights on both openings. The corrected record receives a new link and only the original audio and recording time. Transcribe or enter a fresh draft and review it. The previous title and transcript stay sealed on the original application.
+- Correcting to another application requires management rights on both openings. The corrected record receives a new link and only the original audio and recording time. Transcribe or enter a fresh draft and review it. The previous title and transcript stay sealed. Correcting back to the first application also requires fresh consent and creates a new record. Both earlier links remain closed.
 
 ## Optional local speech models
 

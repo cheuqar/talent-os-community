@@ -42,7 +42,7 @@ To label an existing installation, point the first profile at its existing works
 ]
 ```
 
-The home page opens the first profile. The organization selector opens the chosen profile at its own URL. Sign in separately the first time you open each one. Profile names are visible on the local sign-in page. Keep the registry, databases and interview demo content in ignored local storage. With no registry, the original single-workspace setup remains available.
+When the registry lists multiple profiles, the home page shows their names and waits for you to choose an organization before opening a workspace. With one profile, it opens that organization directly. With no registry, it opens the default workspace. You can bookmark an organization's URL or switch profiles using the organization selector. Sign in separately the first time you open each one. Profile names are visible before sign-in. Keep the registry, databases and interview demo content in ignored local storage.
 
 ## Import a client file or job description
 

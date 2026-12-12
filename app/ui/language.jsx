@@ -1,14 +1,14 @@
 "use client";
-import { localeCookie } from "../../lib/locale.mjs";
-import { language, t } from "./i18n.js";
+import { localeCookie, translate } from "../../lib/locale.mjs";
+import { language } from "./i18n.js";
 
-export default function LanguagePicker() {
+export default function LanguagePicker({ locale = language() }) {
   return (
     <label className="language-picker">
-      <span>{t("語言")}</span>
+      <span>{translate(locale, "語言")}</span>
       <select
         aria-label="Language / 語言"
-        value={language()}
+        value={locale}
         onChange={(e) => {
           document.cookie =
             localeCookie +

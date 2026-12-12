@@ -34,6 +34,7 @@ function OrganizationPicker({ profiles, active }) {
     <label className="org-picker">
       {uiText("所屬機構")}
       <select
+        aria-label={uiText("所屬機構")}
         value={active}
         onChange={(e) => location.assign("/org/" + e.target.value)}
       >

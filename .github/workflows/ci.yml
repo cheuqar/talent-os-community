@@ -46,6 +46,14 @@ jobs:
                 body: JSON.stringify({action:"login", user:"lead", password:"NorthPier-demo"})
               });
               if (!response.ok || !(await response.json()).ok) process.exit(1);
+              const cookie = response.headers.getSetCookie()[0].split(";")[0];
+              const people = await fetch("http://127.0.0.1:4388/api/workspace?view=talents&q=Morgan", {headers:{cookie}});
+              const record = (await people.json()).rows.find(p => p.name === "Morgan Lau");
+              if (!people.ok || !record) process.exit(1);
+              const fs = await import("node:fs");
+              const path = (await import("node:path")).join(process.env.RUNNER_TEMP,"talent-smoke-person");
+              if (fs.existsSync(path) && fs.readFileSync(path,"utf8") !== record.id) process.exit(1);
+              fs.writeFileSync(path, record.id);
             '
             kill "$server"
             wait "$server" || true

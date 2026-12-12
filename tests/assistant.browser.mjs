@@ -25,7 +25,7 @@ test("a consultant previews two authorized applicants, switches model and keeps 
   expect(menu.headers()["cache-control"]).toContain("no-store");
   const { openings, providers } = await menu.json();
   expect(openings.map((o) => o.title)).toEqual(["Sales associate"]);
-  expect(providers.map((p) => p.id)).toEqual(["openai", "opencode-go"]);
+  expect(providers.map((p) => p.id)).toEqual(["openai", "opencode-go", "qwen"]);
   expect((await api.get("/api/assistant?opening=unavailable")).status()).toBe(
     403,
   );
@@ -63,6 +63,8 @@ test("a consultant previews two authorized applicants, switches model and keeps 
       await expect(
         page.getByRole("button", { name: "交給 AI 整理" }),
       ).toBeDisabled();
+    else if (provider.id === "qwen")
+      await expect(page.getByText(/自託管 Qwen 服務/)).toBeVisible();
     else await expect(page.getByText(/尚未設定金鑰/)).toBeVisible();
   }
   await page.setViewportSize({ width: 375, height: 812 });
@@ -200,6 +202,11 @@ test("the English conversation follows a cited excerpt across providers with fre
   expect(answers).toHaveLength(1);
   await expect(consent).not.toBeChecked();
   await consent.check();
+  await select("Provider").selectOption("qwen");
+  await expect(consent).not.toBeChecked();
+  await expect(select("Model")).toHaveValue("Qwen/Qwen4-35B-A3B");
+  await expect(page.getByText(/Send to Qwen \(self-hosted\)/)).toBeVisible();
+  await consent.check();
   await select("Provider").selectOption("opencode-go");
   await expect(consent).not.toBeChecked();
   await consent.check();
@@ -258,4 +265,57 @@ test("the English conversation follows a cited excerpt across providers with fre
   await expect(excerpt).toHaveCount(0);
   await expect(input).toHaveValue("");
   await expect(send).toHaveCount(0);
+});
+
+test("a confirmed Qwen turn goes through the assistant API and Pi to the isolated vLLM fixture", async ({
+  page,
+  baseURL,
+}) => {
+  // This path only runs with scripts/browser-check.mjs's generated database
+  // and its own loopback server. Never ask an operator-configured endpoint.
+  test.skip(
+    !process.env.TALENT_TEST_WORKSPACE?.startsWith("check-") ||
+      !/^http:\/\/127\.0\.0\.1:\d+\/v1$/.test(process.env.QWEN_BASE_URL || ""),
+  );
+  await page
+    .context()
+    .addCookies([{ url: baseURL, name: "talent_language", value: "en" }]);
+  const api = page.request;
+  expect(
+    (
+      await api.post("/api/workspace", {
+        data: { action: "login", user: "lead", password: "NorthPier-demo" },
+      })
+    ).ok(),
+  ).toBe(true);
+  const menu = await (await api.get("/api/assistant")).json();
+  expect(JSON.stringify(menu)).not.toContain(process.env.QWEN_BASE_URL);
+  const qwen = menu.providers.find((p) => p.id === "qwen");
+  expect(qwen.configured).toBe(true);
+  const opening = menu.openings.find((o) => o.title === "Store manager").id;
+  await page.goto("/?view=assistant&opening=" + opening);
+  await page
+    .getByRole("combobox", { name: "Provider", exact: true })
+    .selectOption("qwen");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Preview evidence").click();
+  const ask = button("Ask the assistant");
+  await expect(ask).toBeDisabled();
+  await page.getByRole("checkbox", { name: /reviewed this material/ }).check();
+  const response = page.waitForResponse(
+    (r) =>
+      r.url().includes("/api/assistant") &&
+      r.request().method() === "POST" &&
+      r.request().postDataJSON().action === "ask",
+  );
+  await ask.click();
+  expect((await response).status()).toBe(200);
+  const turn = page.locator(".assist-turn");
+  await expect(turn).toContainText("Qwen (self-hosted) · Qwen/Qwen4-35B-A3B");
+  await expect(turn).toContainText(
+    "Fictional evidence leaves the scope unclear.",
+  );
+  await expect(
+    turn.getByRole("link", { name: "Open source J1" }),
+  ).toHaveAttribute("href", "?view=opening&id=" + opening);
 });

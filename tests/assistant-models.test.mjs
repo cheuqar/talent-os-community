@@ -7,6 +7,8 @@ import { askModel, providerOptions } from "../lib/assistant-models.mjs";
 const env = {
   OPENAI_API_KEY: "fictional-openai",
   OPENCODE_API_KEY: "fictional-go",
+  QWEN_BASE_URL: "http://127.0.0.1:8000/v1",
+  QWEN_API_KEY: "fictional-qwen",
 };
 const preview = {
   question: "請分別整理兩位人選的工作經驗。",
@@ -94,9 +96,9 @@ test("the SDK menu never exposes keys or confuses provider configuration with mo
   const options = providerOptions(env);
   assert.deepEqual(
     options.map((p) => p.id),
-    ["openai", "opencode-go"],
+    ["openai", "opencode-go", "qwen"],
   );
-  assert.ok(options.every((p) => p.configured && p.models.length > 1));
+  assert.ok(options.every((p) => p.configured && p.models.length >= 1));
   assert.ok(!JSON.stringify(options).includes("fictional"));
   assert.ok(providerOptions({}).every((p) => !p.configured));
 });
@@ -132,11 +134,18 @@ for (const { id: provider, models } of providerOptions(env)) {
           String(url),
           openai
             ? "https://api.openai.com/v1/responses"
-            : "https://opencode.ai/inference/go/openai/v1/chat/completions",
+            : provider === "qwen"
+              ? "http://127.0.0.1:8000/v1/chat/completions"
+              : "https://opencode.ai/inference/go/openai/v1/chat/completions",
         );
         assert.equal(
           new Headers(options.headers).get("authorization"),
-          "Bearer " + (openai ? env.OPENAI_API_KEY : env.OPENCODE_API_KEY),
+          "Bearer " +
+            (openai
+              ? env.OPENAI_API_KEY
+              : provider === "qwen"
+                ? env.QWEN_API_KEY
+                : env.OPENCODE_API_KEY),
         );
         const payload = JSON.parse(options.body);
         assert.equal(payload.model, model);
@@ -266,39 +275,46 @@ test("language changes the instructions while the SDK only sees the approved exc
   }
 });
 
-test("non-candidate statements are never sent and the SDK reply cannot cite them as evidence", async () => {
-  for (const speaker of ["interviewer", "unidentified", undefined]) {
-    const local = {
-      id: "B3",
-      kind: "interview",
-      speaker,
-      text: "private-local-transcript",
-    };
-    const scoped = { ...preview, sources: [...preview.sources, local] };
-    let requestText;
-    const transport = (reply) => async (_url, options) => {
-      requestText = options.body;
-      return stream(choice.provider, JSON.stringify({ rows: reply }));
-    };
-    const forged = [
-      rows[0],
-      { ...rows[1], source: local.id, quote: local.text },
-    ];
-    await assert.rejects(
-      askModel(scoped, choice, { env, fetch: transport(forged) }),
-      { status: 502 },
-    );
-    assert.doesNotMatch(requestText, /private-local-transcript|B3/);
-    const valid = await askModel(scoped, choice, {
-      env,
-      fetch: transport(rows),
-    });
-    assert.equal(valid.rows[1].source, "B2");
-    assert.match(requestText, /負責管理存貨/);
-  }
-});
+for (const { id: provider, models } of providerOptions(env)) {
+  test(
+    provider +
+      " non-candidate statements are never sent and the SDK reply cannot cite them as evidence",
+    async () => {
+      const choice = { provider, model: models[0] };
+      for (const speaker of ["interviewer", "unidentified", undefined]) {
+        const local = {
+          id: "B3",
+          kind: "interview",
+          speaker,
+          text: "private-local-transcript",
+        };
+        const scoped = { ...preview, sources: [...preview.sources, local] };
+        let requestText;
+        const transport = (reply) => async (_url, options) => {
+          requestText = options.body;
+          return stream(choice.provider, JSON.stringify({ rows: reply }));
+        };
+        const forged = [
+          rows[0],
+          { ...rows[1], source: local.id, quote: local.text },
+        ];
+        await assert.rejects(
+          askModel(scoped, choice, { env, fetch: transport(forged) }),
+          { status: 502 },
+        );
+        assert.doesNotMatch(requestText, /private-local-transcript|B3/);
+        const valid = await askModel(scoped, choice, {
+          env,
+          fetch: transport(rows),
+        });
+        assert.equal(valid.rows[1].source, "B2");
+        assert.match(requestText, /負責管理存貨/);
+      }
+    },
+  );
+}
 
-test("local-only demo ignores configured credentials for both providers and never calls the transport", async () => {
+test("local-only demo ignores configured credentials for all providers and never calls the transport", async () => {
   const local = { ...env, TALENT_DEMO_LOCAL_ONLY: "1", TALENT_DEMO_CLOUD: "1" };
   const menu = providerOptions(local);
   assert.ok(menu.every((p) => p.demoLocalOnly && !p.configured));

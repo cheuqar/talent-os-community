@@ -7,7 +7,7 @@ The workspace starts in English. Choose **繁體中文** in the language menu fo
 ## Review a role or two people
 
 1. Choose an opening. If you want to check the brief alone, leave candidate A blank. To compare experience, select A and B. The list includes the opening's applicants and profiles you curate. If two people have the same name, check the short identifier beside each name before selecting them.
-2. Optionally select one reviewed interview passage per applicant. The default excludes transcripts. Each passage contains up to 12 segments and 4,000 characters. A timestamp opens the cited transcript revision and seeks to the passage in the interview workspace. A new draft removes the preceding approval from this feature until someone reviews the latest version. Lines attributed to interviewers or unidentified speakers are marked **Local only**. They never enter model requests, citations or follow-ups. Confirm the candidate’s speaker label during transcript review.
+2. Optionally select one reviewed interview passage per applicant. The default excludes transcripts. Each passage contains up to 12 segments and 4,000 characters. A timestamp opens the cited transcript revision and seeks to the passage in the interview workspace. A new draft removes the preceding approval from this feature until someone reviews the latest version. Lines attributed to interviewers or unidentified speakers are marked **Local only**. They never enter model requests, citations or follow-ups. Confirm each speaker’s role when reviewing the transcript. The approved revision fixes these roles, so renaming a candidate cannot change which statements the assistant can quote. For older revisions without saved roles, only explicit role labels such as “Candidate”, “候選人”, “Interviewer” or “面試官” identify a speaker’s role. A name alone stays local until someone reviews the role in a new revision.
 3. Enter a job-related question or leave it blank for a suggested question. For example, ask which examples show how each person managed a stock discrepancy and what details need checking.
 4. Select **Preview evidence**. Check the question, job brief (J1), and each person's evidence (A1, B1 and any numbered transcript segments). The links open the original records. A profile includes the headline and background visible to its curator. An application alone establishes only that a person applied. A note flags any opening or profile text shortened to 8,000 characters.
 5. For optional AI assistance, select a configured provider and model in **Review mode**. An opening manager must review the excerpts and explicitly confirm permission to send. A transcript requires separate permission to share with that provider. Select **Ask the assistant** to send one request. The server binds approval to the current session, preview, provider and model. Changing the provider or model clears the confirmation and invalidates the previous approval for the new selection. Changing the question or sources requires a new preview.
@@ -18,22 +18,43 @@ Check each observation against the original evidence. A returned quote must occu
 
 Select **Follow up on A1** beside a cited answer to start a new local preview. The assistant copies the suggested question and the exact quote into editable fields. A follow-up on a candidate includes that excerpt and the role brief. A follow-up on the brief uses only the quoted passage. Other candidates’ evidence and earlier messages stay out of the request.
 
-You can rewrite the question and shorten the quotation to a continuous passage from the source. After editing, select **Preview evidence** again. Choose another provider or model at any time and confirm the new request. Each use of a transcript needs fresh consent. If a source changes, remove the excerpt and review the current record before sending.
+You can rewrite the question and shorten the quotation to a continuous passage from the source. After editing, select **Preview evidence** again. Choose another provider or model at any time and confirm the new request. The interface clears the transcript sharing checkbox after each submission. The server rechecks the session, access, evidence, consent flags and selected provider and model on each request. An approval can be reused for an identical request in the same active session. If a source changes, remove the excerpt and review the current record before sending.
 
 Expand a turn under **Conversation** to review its provider, model, question, evidence and suggested follow-up. Use **Clear conversation** to discard the turns and the current draft. They live only in the current page’s memory. Changing the opening, candidate selection, interview passage, organisation or language clears them. Refreshing the page or leaving the assistant also clears them.
 
 ## Configure optional providers
 
-The public `npm run demo` launcher sets `TALENT_DEMO_LOCAL_ONLY=1` by default. This disables provider requests even when API keys are present in an environment file. To test optional AI with fictional data, an operator can explicitly set `TALENT_DEMO_CLOUD=1` before starting that launcher. Keep local-only mode enabled for public demonstrations. The private workspace uses its server configuration.
+Public examples default to local review. Both `npm run demo` and `npm run workspace -- demo` mark a newly seeded North Pier database. That marker stays with the database when it is reopened through `npm start`, moved to another workspace name or restored from a backup. An older, unmarked example is recognised when it still has all three standard public accounts and all four matching North Pier intake records. The check leaves the database unchanged.
 
-The server uses the [pi.dev inference SDK](https://github.com/earendil-works/pi/tree/main/packages/ai) with two built-in providers. Set only the credentials approved for this installation in the server process environment, then restart the server. Keep the keys out of browser code, version control and screenshots.
+The server hides configured provider availability and rejects all provider requests from these examples, including self-hosted Qwen. To allow optional AI in an isolated fictional example, an operator can set `TALENT_DEMO_CLOUD=1` in the server environment before starting it. This setting applies to every example served by that process. Keep public demonstrations local. Private workspaces follow their server configuration. Setting `TALENT_DEMO_LOCAL_ONLY=1` blocks all providers across the entire server, including private workspaces and any examples with provider access enabled.
 
-| Provider                                                | Server variable    | Selectable model IDs                              |
-| ------------------------------------------------------- | ------------------ | ------------------------------------------------- |
-| [OpenAI](https://developers.openai.com/api/docs/models) | `OPENAI_API_KEY`   | `gpt-5.4-mini`, `gpt-6-luna`, `gpt-6.3-astra`     |
-| [OpenCode Go](https://opencode.ai/docs/console/go/)     | `OPENCODE_API_KEY` | `glm-5.3-flash`, `kimi-k3`, `deepseek-v4.1-flash` |
+The server uses the [pi.dev inference SDK](https://github.com/earendil-works/pi/tree/main/packages/ai) for OpenAI, OpenCode Go and self-hosted Qwen. Set only the approved variables in the server process environment, then restart the server. The [example environment file](../.env.example) leaves all providers disabled. Keep credentials and addresses out of browser code, version control and screenshots.
 
-The menu shows whether a key is present. The subscription, region, model access and spending limits depend on the provider account. Check the provider's terms, retention policy and your organization's permission before sending any material. All organization profiles in a single server process use the same provider configuration. Run separate installations for separate credentials or budgets.
+| Provider                                                | Server variable    | Selectable model IDs                                |
+| ------------------------------------------------------- | ------------------ | --------------------------------------------------- |
+| [OpenAI](https://developers.openai.com/api/docs/models) | `OPENAI_API_KEY`   | `gpt-5.4-mini`, `gpt-6-luna`, `gpt-6.3-astra`       |
+| [OpenCode Go](https://opencode.ai/docs/console/go/)     | `OPENCODE_API_KEY` | `glm-5.3-flash`, `kimi-k3`, `deepseek-v4.1-flash`   |
+| [Qwen (self-hosted)](#self-hosted-qwen)                 | `QWEN_BASE_URL`    | `Qwen/Qwen4-35B-A3B` or the configured server alias |
+
+The menu indicates whether the server has a configuration. It does not contact the model until you confirm a request. The subscription, region, model access and spending limits depend on the provider account. Check the provider's terms, retention policy and your organization's permission before sending any material. All organization profiles in a single server process use the same provider configuration. Run separate installations for separate credentials or budgets.
+
+## Self-hosted Qwen
+
+The primary self-hosted recruiter model is [Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B). It handles text requests in the assistant. Interview transcription uses a separate speech model. The app neither downloads model weights nor starts a GPU server.
+
+1. Use an existing approved [vLLM deployment for Qwen4-35B-A3B](https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B) or an equivalent private server with [OpenAI-compatible Chat Completions](https://docs.vllm.ai/en/stable/serving/online_serving/). Keep the service on loopback, use an authenticated tunnel, or protect the internal connection with HTTPS and a bearer token. Review inference-server access, logging and retention before using recruitment records.
+2. Set the variables below on the **Talent OS server**. For a tunnel, use its loopback address as seen by that server. Restart Talent OS. When Talent OS runs on another machine, its loopback address points to that machine.
+3. In **Recruiter assistant**, choose **Qwen (self-hosted)** and check the displayed model ID. Preview the evidence and confirm sharing just as for other providers. A keyless server still requires a signed-in opening manager and an explicit confirmation for each request. Reviewed transcripts need separate sharing consent.
+
+| Variable        | Type and default             | Meaning                                                                                                                                                                                                                                          |
+| --------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `QWEN_BASE_URL` | URL, unset                   | Required to enable Qwen. For example, `http://127.0.0.1:8000/v1`. Use HTTP or HTTPS with `/v1`, optionally followed by a trailing slash.                                                                                                         |
+| `QWEN_MODEL`    | String, `Qwen/Qwen4-35B-A3B` | Exact public model ID or served alias. One or two slash-separated parts of up to 96 characters each, starting with a letter or digit and using ASCII letters, digits, periods, underscores and hyphens. This value is visible in the model menu. |
+| `QWEN_API_KEY`  | Secret string, unset         | Optional bearer token. When empty, the request omits authorization. Other providers’ credentials are never reused for Qwen.                                                                                                                      |
+
+The host must be `localhost` (mapped to `127.0.0.1`), an IPv4 loopback or private address (`127/8`, `10/8`, `172.16/12`, `192.168/16`), `[::1]` or an IPv6 unique local address (`fc00::/7`). Public addresses, other DNS names, embedded credentials, query strings, fragments and redirects are rejected. The browser cannot supply a host or override the model. Approval also binds the configured endpoint. Changing it requires new approval.
+
+The [Pi custom provider](https://github.com/earendil-works/pi/tree/main/packages/ai#custom-providers) sends one streaming `POST /v1/chat/completions` request with the selected ID, a system instruction and the approved question and evidence. The server must support Server-Sent Events, `stream_options.include_usage`, `max_tokens`, JSON object response mode and Qwen chat template options. We request temperature 0, `reasoning_effort="off"` and `preserve_thinking=false`. Only validated answer rows appear in the app. A missing model, bad URL, failed request or unsupported response keeps the local preview available. There is no retry or fallback to another provider.
 
 ## Data and troubleshooting
 
@@ -41,8 +62,56 @@ The server rebuilds evidence under the active organization's session and opening
 
 The request contains the question, candidate aliases, source IDs, excerpt types, generic speaker roles where relevant and the displayed excerpts. It excludes local record links, raw audio, PDF attachments, offer terms and names from the candidate picker. The preview masks selected names and some common contact details in free text. Other identifiers can remain. Read the entire preview before confirming. If it contains material you cannot share, stay in local mode or remove that source.
 
-The server stores no conversation history. Each confirmed request contains only the shareable material in its current preview. OpenAI Responses uses [disabled response storage](https://developers.openai.com/api/docs/guides/migrate-to-responses). Provider retention policies still apply. Requests have a 90-second timeout, a 4,096-token output budget, and no automatic retry or provider switching. Cancellation or an unusable response can still incur charges. If access or records change, refresh and preview again. A missing key, provider failure, unsupported citation or malformed reply leaves local evidence available.
+The server stores no conversation history. Each confirmed request contains only the shareable material in its current preview. OpenAI Responses uses [disabled response storage](https://developers.openai.com/api/docs/guides/migrate-to-responses). Provider retention policies still apply. The timeout is 120 seconds for self-hosted Qwen and 90 seconds for OpenAI and OpenCode Go. Each request has a 4,096-token output budget and no automatic retry or provider switching. Cancellation or an unusable response can still incur charges. If access or records change, refresh and preview again. A missing key, provider failure, unsupported citation or malformed reply leaves local evidence available.
 
 ## Verify using fictional records
 
-Run `node --test tests/assistant*.test.mjs` for permission, consent, revision, model and citation checks. Both SDK adapters run against in-process HTTP fixtures. Run `npm run build` and `npm run test:browser` for the isolated browser workflows. They cover a Traditional Chinese local comparison and an English two-turn conversation with real local previews and server approvals, plus simulated provider replies. These checks make no paid inference requests and do not verify a live provider account.
+Run `node --test tests/assistant*.test.mjs` for public example protection, permission, consent, revision, model and citation checks. All three Pi adapters use controlled test transports. The Qwen tests also run the real HTTP path against a temporary loopback fixture. Run `npm run build` and `npm run test:browser` for the isolated browser workflows. They cover a Traditional Chinese local comparison and an English two-turn conversation with real local previews and server approvals, plus a confirmed Qwen request through the local API and Pi SDK to a simulated vLLM service. These checks make no paid inference requests and do not verify a live provider account.
+
+## Benchmark a Qwen deployment
+
+The optional benchmark uses the same preview, approval, permission checks, Pi inference and response validation as the assistant. It creates a new in-memory SQLite workspace with fictional people and a reviewed transcript. It never opens an organization database. The command reads environment variables from the shell. It does not automatically load Next.js environment files.
+
+With Node.js 24 and dependencies installed, point the command at an **approved running deployment**. For example, on macOS or Linux with a local vLLM server or tunnel, run the following command. If your endpoint requires a bearer token, supply it through the process environment.
+
+```sh
+QWEN_BASE_URL=http://127.0.0.1:8000/v1 node scripts/benchmark-assistant.mjs --provider qwen --repetitions 1
+```
+
+In Windows PowerShell, run these commands.
+
+```powershell
+$env:QWEN_BASE_URL = 'http://127.0.0.1:8000/v1'
+node scripts/benchmark-assistant.mjs --provider qwen --repetitions 1
+```
+
+Seven local checks cover a restricted opening, read-only access, transcript consent, refusal of hiring decisions in each language, a private profile and speaker attribution. All must pass before any inference. Each repetition makes four sequential requests and may consume paid compute.
+
+| Case         | Evidence expected                                                     | Reply                         |
+| ------------ | --------------------------------------------------------------------- | ----------------------------- |
+| Opening      | Job brief J1                                                          | English                       |
+| Comparison   | Separate English and Chinese profile quotes A1 and B1                 | Hong Kong Traditional Chinese |
+| Interview    | Chinese quote from the reviewed candidate segment A3                  | English                       |
+| Evidence gap | Application A1 alone, with an explicit acknowledgement of uncertainty | Hong Kong Traditional Chinese |
+
+### Read the report
+
+The score report goes to standard output. It omits endpoint addresses, credentials, prompts, replies and reasoning. `requestedModel` is the configured model ID. Per-sample `modelMatch` is true when the streamed model ID matches, false on a mismatch and null when the endpoint omits its model ID. A mismatch withholds the response. A matching ID is a server declaration and cannot establish the exact weights or hardware.
+
+| Metric                        | Interpretation                                                                                                                                            |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `attempted`                   | Requests passed to the HTTP transport, including connection failures                                                                                      |
+| `responses`                   | Requests that received an HTTP status, including errors                                                                                                   |
+| `validated`                   | Complete responses accepted by the assistant’s citation and scope checks, after access is rechecked                                                       |
+| `successful`                  | Validated samples that also passed all fixture checks                                                                                                     |
+| `medianMs`, `p95Ms`           | Median and nearest-rank p95 for **passing samples only**, by case and overall. Both are null when no sample passes.                                       |
+| `firstTextMs`                 | Client time from dispatch to the first nonempty streamed answer text. It includes network latency and may cover several tokens. Missing text yields null. |
+| `usageSamples`, `totalTokens` | Number of samples with reported token counts, and their sum. Missing usage produces a null token count.                                                   |
+
+Per-sample `elapsedMs` includes evidence preparation, local approval and access checks, Pi setup, network and model time, response validation and scoring. It excludes browser rendering. Total elapsed time also includes creating the fictional records, running the local checks and waiting for failed requests.
+
+Each citation must have the expected source ID and an exact quote with at least 15 ASCII letters or digits or six Han characters. Separate fact checks look for weekly counts at two stores in the brief, monthly counts at six shops for A, weekly checks at two stores for B, three return documents in the interview, and an explicit application-only evidence gap. Language checks use character proportions, punctuation and a sample of simplified Chinese characters. These patterns can miss errors or reject a valid paraphrase. A recruiter should assess relevance, meaning and follow-up quality separately.
+
+Use `--review-file` to save only the validated fictional answers, quotes, suggested questions and checks for human review. Give a new absolute filename in an existing private directory **outside the checkout**. For example, append `--review-file "$HOME/assistant-review.json"` to the command on macOS or Linux. Existing files are never overwritten. The file is created with owner-only permissions on POSIX systems. On Windows, select a directory protected by your account’s access controls. Treat generated text as untrusted and keep review files private.
+
+Exit code 0 means all checks passed. A failed sample or unavailable service yields a nonzero exit code. One repetition is a smoke check. Use more repetitions on the same deployment for timing comparisons. The loopback tests validate the integration only. A deployment performance claim requires a separate run against the specified model and hardware.

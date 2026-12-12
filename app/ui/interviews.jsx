@@ -12,6 +12,10 @@ import {
   url,
 } from "./common";
 import { t } from "./i18n.js";
+import {
+  speakerRoleAtReview,
+  speakerRoles,
+} from "../../lib/interviews-speakers.mjs";
 import "../interviews.css";
 
 function endpoint(params) {
@@ -759,6 +763,13 @@ function Transcript({ initial, q, run }) {
     if (number) return t("發言者 {n}", { n: number });
     return ["招聘顧問", "面試官", "候選人"].includes(value) ? t(value) : value;
   }
+  const roleNames = {
+    candidate: t("候選人"),
+    interviewer: t("面試官"),
+    unidentified: t("身分未確認"),
+  };
+  const reviewRole = (s) =>
+    s.speakerRole ?? speakerRoleAtReview(s.speaker, row.candidate);
 
   async function submit(action) {
     if (busy) return;
@@ -776,7 +787,12 @@ function Transcript({ initial, q, run }) {
           action,
           id: row.id,
           version: row.version,
-          segments: action === "transcribe" ? undefined : segments,
+          segments:
+            action === "transcribe"
+              ? undefined
+              : action === "review"
+                ? segments.map((s) => ({ ...s, speakerRole: reviewRole(s) }))
+                : segments,
         },
       );
       if (q.revision)
@@ -973,7 +989,11 @@ function Transcript({ initial, q, run }) {
                         setSegments(
                           segments.map((s) =>
                             s.speaker === name
-                              ? { ...s, speaker: replacement }
+                              ? {
+                                  ...s,
+                                  speaker: replacement,
+                                  speakerRole: undefined,
+                                }
                               : s,
                           ),
                         );
@@ -1036,15 +1056,34 @@ function Transcript({ initial, q, run }) {
             </button>
             {editing ? (
               <div className="iv-edit">
-                <input
-                  aria-label={t("第 {n} 段發言者", { n: i + 1 })}
-                  value={speakerName(s.speaker)}
-                  list="iv-speakers"
-                  maxLength={100}
-                  placeholder={t("發言者")}
-                  disabled={!!busy}
-                  onChange={(e) => change(i, { speaker: e.target.value })}
-                />
+                <div className="iv-speaker-fields">
+                  <input
+                    aria-label={t("第 {n} 段發言者", { n: i + 1 })}
+                    value={speakerName(s.speaker)}
+                    list="iv-speakers"
+                    maxLength={100}
+                    placeholder={t("發言者")}
+                    disabled={!!busy}
+                    onChange={(e) =>
+                      change(i, {
+                        speaker: e.target.value,
+                        speakerRole: undefined,
+                      })
+                    }
+                  />
+                  <select
+                    aria-label={t("第 {n} 段發言者身分", { n: i + 1 })}
+                    value={reviewRole(s)}
+                    disabled={!!busy}
+                    onChange={(e) => change(i, { speakerRole: e.target.value })}
+                  >
+                    {speakerRoles.map((role) => (
+                      <option key={role} value={role}>
+                        {roleNames[role]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <textarea
                   aria-label={t("第 {n} 段內容", { n: i + 1 })}
                   value={s.text}
@@ -1096,7 +1135,11 @@ function Transcript({ initial, q, run }) {
                 <strong
                   className={"iv-speaker iv-voice-" + labels.indexOf(s.speaker)}
                 >
-                  {speakerName(s.speaker) || t("待確認")}
+                  <span>{speakerName(s.speaker) || t("待確認")}</span>
+                  {s.speakerRole &&
+                    roleNames[s.speakerRole] !== speakerName(s.speaker) && (
+                      <small>{roleNames[s.speakerRole]}</small>
+                    )}
                 </strong>
                 <div>
                   <p>{s.text}</p>
@@ -1116,7 +1159,7 @@ function Transcript({ initial, q, run }) {
         <div className="iv-commit">
           <small>
             {t(
-              "請核對每段時間、發言者及內容。只有最新已覆核版本可供招聘助理選用。",
+              "請核對每段時間、發言者、身分及內容。未能辨認時請選「身分未確認」。只有最新已覆核版本可供招聘助理選用。",
             )}
           </small>
           <div className="actions">

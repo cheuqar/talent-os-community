@@ -441,17 +441,25 @@ test("an interview follow-up retains the cited revision, timestamp and separate 
   saveTranscript(db, "lead", {
     id: record.id,
     version: record.version,
-    segments: record.segments,
+    // The text and the generic "候選人" label stay unchanged. Correcting the
+    // attested role in a new review must still invalidate the previous citation.
+    segments: record.segments.map((line, i) =>
+      i === 1 ? { ...line, speakerRole: "unidentified" } : line,
+    ),
     reviewed: true,
   });
   assert.throws(() => approvedEvidence(db, "lead", request, "session"), {
     status: 409,
   });
-  assert.equal(
-    previewEvidence(db, "lead", selection, "session").sources[2].link.params
-      .revision,
-    record.version + 1,
-  );
+  const revised = previewEvidence(
+    db,
+    "lead",
+    selection,
+    "session",
+  ).sources.find((s) => s.id === citation.id);
+  assert.equal(revised.link.params.revision, record.version + 1);
+  assert.equal(revised.speaker, "unidentified");
+  assert.equal(revised.localOnly, true);
 });
 
 test("a provider or model switch invalidates the old approval before the inference boundary", (t) => {
@@ -532,5 +540,106 @@ test("local transcript lines cannot be selected for a provider follow-up", (t) =
         { status: 422 },
       );
     }
+  }
+});
+
+test("a profile rename can neither grant nor revoke a reviewed speaker role", (t) => {
+  const { db, opening, input } = workspace(t);
+  const { id, version } = recording(db, opening, "a");
+  const reviewed = saveTranscript(db, "lead", {
+    id,
+    version,
+    reviewed: true,
+    segments: [
+      {
+        start: 1,
+        end: 2,
+        speaker: "Ada Fiction",
+        speakerRole: "candidate",
+        text: "I planned orders.",
+      },
+      {
+        start: 3,
+        end: 4,
+        speaker: "Future Alias",
+        speakerRole: "unidentified",
+        text: "Private aside.",
+      },
+      {
+        start: 5,
+        end: 6,
+        speaker: "Interviewer Alias",
+        speakerRole: "interviewer",
+        text: "Describe your team.",
+      },
+    ],
+  });
+  const body = { ...input, people: [{ id: "a", interview: { id, part: 0 } }] };
+  for (const name of [
+    "Ada Fiction",
+    "Future Alias",
+    "Interviewer Alias",
+    "Another Name",
+  ]) {
+    db.prepare("UPDATE people SET name=? WHERE id='a'").run(name);
+    const preview = previewEvidence(db, "lead", body, "session");
+    const lines = preview.sources.filter((s) => s.kind === "interview");
+    assert.deepEqual(
+      lines.map((s) => [s.id, s.speaker, s.localOnly, s.link.params.revision]),
+      [
+        ["A2", "candidate", false, reviewed.version],
+        ["A3", "unidentified", true, reviewed.version],
+        ["A4", "interviewer", true, reviewed.version],
+      ],
+    );
+    for (const source of lines.slice(1)) {
+      const focus = { id: source.id, pin: source.pin, quote: source.text };
+      assert.throws(
+        () => previewEvidence(db, "lead", { ...body, focus }, "session"),
+        { status: 422 },
+      );
+    }
+  }
+});
+
+test("legacy transcripts only treat explicit role labels as evidence, even after a rename", (t) => {
+  const { db, opening, input } = workspace(t);
+  const { id, version } = recording(db, opening, "a");
+  const segments = [
+    "Ada Fiction",
+    "Future Alias",
+    "Candidate",
+    "候選人",
+    "Interviewer",
+    "面試官",
+  ].map((speaker, i) => ({
+    speaker,
+    start: i,
+    end: i + 1,
+    text: "Statement " + i,
+  }));
+  // Simulate an approved revision written before speaker roles were stored.
+  db.prepare(
+    `INSERT INTO interview_transcripts
+    (interview,version,author,savedAt,provider,reviewed,segments)
+    VALUES(?,?,'lead',?,'legacy',1,?)`,
+  ).run(id, version + 1, new Date().toISOString(), JSON.stringify(segments));
+  const body = { ...input, people: [{ id: "a", interview: { id, part: 0 } }] };
+  for (const name of ["Ada Fiction", "Future Alias", "Interviewer"]) {
+    db.prepare("UPDATE people SET name=? WHERE id='a'").run(name);
+    const preview = previewEvidence(db, "lead", body, "session");
+    assert.deepEqual(
+      preview.sources
+        .filter((s) => s.kind === "interview")
+        .map((s) => [s.speaker, s.localOnly]),
+      [
+        ["unidentified", true],
+        ["unidentified", true],
+        ["candidate", false],
+        ["candidate", false],
+        ["interviewer", true],
+        ["interviewer", true],
+      ],
+    );
   }
 });

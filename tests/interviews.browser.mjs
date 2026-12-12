@@ -93,7 +93,8 @@ test("an authorized manager uploads a recording, reviews a timed note and reopen
   expect((await uploaded).status()).toBe(201);
   await expect(page.getByText(/錄音於/)).toBeVisible();
   await button("人手記錄").click();
-  await page.getByLabel("第 1 段發言者").fill("招聘顧問");
+  await page.getByLabel("第 1 段發言者", { exact: true }).fill("招聘顧問");
+  await expect(page.getByLabel("第 1 段發言者身分")).toHaveValue("interviewer");
   await page.getByLabel("第 1 段內容").fill("測試音訊");
   await button("確認已覆核").click();
   await expect(page.getByText("已完成人手覆核。")).toBeVisible();
@@ -108,6 +109,7 @@ test("an authorized manager uploads a recording, reviews a timed note and reopen
   const id = new URL(page.url()).searchParams.get("id");
   const meta = await (await api.get("/api/interviews?id=" + id)).json();
   expect(meta.recordedAt).toBe("2026-04-10T06:35:00.000Z");
+  expect(meta.segments[0].speakerRole).toBe("interviewer");
   const response = await api.get("/api/interviews?audio=" + id, {
     headers: { range: "bytes=0-3" },
   });
@@ -232,4 +234,46 @@ test("an authorized manager uploads a recording, reviews a timed note and reopen
   expect(nextId).not.toBe(id);
   expect((await api.get("/api/interviews?audio=" + id)).status()).toBe(404);
   expect((await api.get("/api/interviews?audio=" + nextId)).status()).toBe(200);
+  // Two simultaneous retries of a return correction must resolve to the same
+  // new recording, without reactivating either of the two former links.
+  const back = await api.post("/api/interviews", {
+    data: {
+      action: "withdraw",
+      id: nextId,
+      version: 0,
+      reason: "Return to original application",
+      confirm: true,
+    },
+  });
+  expect(back.status()).toBe(200);
+  const { receipt } = await back.json();
+  const retry = () =>
+    api.post("/api/interviews", {
+      data: {
+        action: "restore",
+        id: receipt,
+        opening: opening.id,
+        person: person.id,
+        consent: true,
+      },
+    });
+  const returned = await Promise.all([retry(), retry()]);
+  expect(returned.map((response) => response.status())).toEqual([200, 200]);
+  const results = await Promise.all(
+    returned.map((response) => response.json()),
+  );
+  expect(results[0].id).toBe(results[1].id);
+  expect(results.filter((r) => r.duplicate)).toHaveLength(1);
+  const latest = results[0].id;
+  expect(new Set([id, nextId, latest]).size).toBe(3);
+  expect(results[0].versions).toEqual([]);
+  for (const old of [id, nextId]) {
+    expect((await api.get("/api/interviews?audio=" + old)).status()).toBe(404);
+    expect((await api.get("/api/interviews?id=" + old)).status()).toBe(404);
+  }
+  await page.goto(path + "?view=interviews&id=" + latest);
+  await expect(
+    page.getByRole("heading", { name: person.name, exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("測試音訊")).toHaveCount(0);
 });

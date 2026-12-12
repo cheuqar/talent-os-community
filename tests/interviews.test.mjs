@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { setup } from "./support.mjs";
 import { grant } from "../lib/scope.mjs";
+import { hash } from "../lib/store.mjs";
 import { asrStatus, transcribeAudio } from "../lib/interviews-asr.mjs";
 import {
   audioForTranscription,
@@ -23,6 +24,7 @@ const cue = {
   start: 0.12,
   end: 1.5,
   speaker: "Recruiter",
+  speakerRole: "interviewer",
   text: "What did you change?",
 };
 
@@ -367,7 +369,9 @@ test("correcting an association rechecks both grants and transfers no title, not
   assert.deepEqual(reviewedInterviews(db, "lead"), []);
   assert.deepEqual(interviews(db, "lead", { opening }).rows, []);
   assert.throws(() => interview(db, "lead", source.id), { status: 404 });
-  assert.throws(() => restoreInterview(db, "second", change), { status: 404 });
+  const replay = restoreInterview(db, "second", change);
+  assert.equal(replay.id, result.id);
+  assert.equal(replay.duplicate, true);
   grant(db, "second", "opening", target, null);
   assert.throws(() => interview(db, "second", result.id), { status: 403 });
   assert.equal(
@@ -376,6 +380,202 @@ test("correcting an association rechecks both grants and transfers no title, not
       .get(receipt).restoredAs,
     result.id,
   );
+});
+
+test("a reviewed speaker role is immutable across name changes, including legacy transcripts", (t) => {
+  const { db, input, person } = example(t);
+  const { id } = importInterview(db, "lead", input);
+  const turns = [
+    { speaker: "Jamie Example" },
+    { speaker: "Taylor Example" },
+    { speaker: "Recruiter" },
+    { speaker: "Jamie Example", speakerRole: "interviewer" },
+    { speaker: "Speaker 2", speakerRole: "candidate" },
+    { speaker: "Candidate", speakerRole: "unidentified" },
+  ].map((s, i) => ({ start: i, end: i + 1, text: "Answer " + i, ...s }));
+  const review = { id, version: 0, reviewed: true, segments: turns };
+  assert.throws(
+    () =>
+      saveTranscript(db, "lead", {
+        ...review,
+        segments: [{ ...turns[0], speakerRole: "admin" }],
+      }),
+    { status: 422 },
+  );
+  const approved = saveTranscript(db, "lead", review);
+  const expected = [
+    "candidate",
+    "unidentified",
+    "interviewer",
+    "interviewer",
+    "candidate",
+    "unidentified",
+  ];
+  const roles = (row) => row.segments.map((s) => s.speakerRole);
+  assert.deepEqual(roles(approved), expected);
+  const saved = db
+    .prepare(
+      "SELECT segments FROM interview_transcripts WHERE interview=? AND version=1",
+    )
+    .get(id);
+  assert.deepEqual(roles({ segments: JSON.parse(saved.segments) }), expected);
+  db.prepare("UPDATE people SET name=? WHERE id=?").run(
+    "Taylor Example",
+    person,
+  );
+  assert.deepEqual(roles(reviewedInterviews(db, "lead", { id })[0]), expected);
+  const newer = saveTranscript(db, "lead", {
+    ...review,
+    version: 1,
+    segments: [{ ...turns[0], speakerRole: "unidentified" }],
+  });
+  assert.deepEqual(roles(newer), ["unidentified"]);
+  assert.deepEqual(roles(interview(db, "lead", id, 1)), expected);
+  // A workspace created before speaker roles were added. There is no name
+  // snapshot, so only fixed role labels can identify a speaker.
+  const legacy = turns.map(({ speaker, text, start, end }) => ({
+    speaker,
+    text,
+    start,
+    end,
+  }));
+  db.prepare(
+    "UPDATE interview_transcripts SET segments=? WHERE interview=? AND version=2",
+  ).run(JSON.stringify(legacy), id);
+  assert.deepEqual(roles(reviewedInterviews(db, "lead", { id })[0]), [
+    "unidentified",
+    "unidentified",
+    "interviewer",
+    "unidentified",
+    "unidentified",
+    "candidate",
+  ]);
+  assert.deepEqual(roles(interview(db, "lead", id, 1)), expected);
+});
+
+test("a correction can return A to B to A with sealed links, fresh consent, active deduplication and a complete audit trail", (t) => {
+  const { db, input, opening, person, add, submit } = example(t);
+  // Emulate an existing installation with the original unique constraint.
+  db.exec(`CREATE TABLE interview_recordings(
+    id TEXT PRIMARY KEY, application TEXT NOT NULL REFERENCES applications(id),
+    title TEXT NOT NULL, recordedAt TEXT NOT NULL, consentAt TEXT NOT NULL,
+    createdBy TEXT NOT NULL REFERENCES users(id), mime TEXT NOT NULL,
+    digest TEXT NOT NULL, bytes BLOB NOT NULL, UNIQUE(application,digest))`);
+  const application = db
+    .prepare("SELECT id FROM applications WHERE opening=? AND person=?")
+    .get(opening, person);
+  db.prepare(
+    `INSERT INTO interview_recordings VALUES (
+    'legacy-A', ?, 'Original topic', '', '2026-01-05T01:23:00Z', 'lead', 'audio/wav', ?, ?)`,
+  ).run(application.id, hash(input.bytes), input.bytes);
+  const roleB = add("fixed", 1, { restricted: true, grantCreator: true });
+  submit("application", roleB, { name: "Taylor Example" });
+  const personB = db
+    .prepare("SELECT person FROM applications WHERE opening=?")
+    .get(roleB).person;
+  const existing = importInterview(db, "lead", input);
+  assert.equal(existing.id, "legacy-A");
+  assert.equal(existing.duplicate, true);
+  const first = saveTranscript(db, "lead", {
+    id: existing.id,
+    version: existing.version,
+    reviewed: true,
+    segments: [cue],
+  });
+  const seal = (row) =>
+    withdrawInterview(db, "lead", {
+      id: row.id,
+      version: row.version,
+      confirm: true,
+      reason: "Check application",
+    }).receipt;
+  const moveA = {
+    id: seal(first),
+    opening: roleB,
+    person: personB,
+    consent: true,
+  };
+  const second = restoreInterview(db, "lead", moveA);
+  assert.throws(() => importInterview(db, "lead", input), { status: 409 });
+  const notes = saveTranscript(db, "lead", {
+    id: second.id,
+    version: 0,
+    segments: [{ ...cue, text: "B only" }],
+    reviewed: true,
+  });
+  const moveB = { id: seal(notes), opening, person, consent: true };
+  assert.throws(() => restoreInterview(db, "lead", moveA), { status: 404 });
+  assert.throws(
+    () => restoreInterview(db, "lead", { ...moveB, consent: false }),
+    { status: 422 },
+  );
+  const fresh = restoreInterview(db, "lead", moveB);
+  assert.equal(new Set([first.id, second.id, fresh.id]).size, 3);
+  assert.equal(fresh.person, person);
+  assert.equal(fresh.title, "");
+  assert.equal(fresh.version, 0);
+  assert.deepEqual(fresh.versions, []);
+  assert.deepEqual(fresh.segments, []);
+  assert.deepEqual(reviewedInterviews(db, "lead"), []);
+  assert.deepEqual(interviewAudio(db, "lead", fresh.id).bytes, input.bytes);
+  for (const old of [first, notes]) {
+    assert.throws(() => interview(db, "lead", old.id, 1), { status: 404 });
+    assert.throws(() => interviewAudio(db, "lead", old.id, "bytes=0-3"), {
+      status: 404,
+    });
+    assert.throws(() => saveTranscript(db, "lead", old), { status: 404 });
+  }
+  assert.equal(restoreInterview(db, "lead", moveB).id, fresh.id);
+  assert.equal(importInterview(db, "lead", input).id, fresh.id);
+  assert.deepEqual(
+    interviews(db, "lead").rows.map((r) => r.id),
+    [fresh.id],
+  );
+  const audit = db
+    .prepare(
+      "SELECT interview,restoredAs FROM interview_withdrawals ORDER BY rowid",
+    )
+    .all();
+  assert.deepEqual(audit, [
+    { interview: first.id, restoredAs: second.id },
+    { interview: second.id, restoredAs: fresh.id },
+  ]);
+  const retained = db
+    .prepare(
+      "SELECT count(*) AS n,count(DISTINCT digest) AS digests FROM interview_recordings",
+    )
+    .get();
+  assert.deepEqual(retained, { n: 3, digests: 1 });
+  assert.equal(
+    db
+      .prepare("SELECT digest FROM interview_recordings WHERE id=?")
+      .get(first.id).digest,
+    hash(input.bytes),
+  );
+  assert.deepEqual(db.pragma("foreign_key_check"), []);
+});
+
+test("an active or pending recording cannot be displaced by correction", (t) => {
+  const { db, input, opening, submit } = example(t);
+  submit("application", opening, { name: "Taylor Example" });
+  const person = db
+    .prepare("SELECT person FROM applications WHERE opening=? AND person<>?")
+    .get(opening, input.person).person;
+  const one = importInterview(db, "lead", input);
+  const two = importInterview(db, "lead", { ...input, person });
+  const withdraw = (row) =>
+    withdrawInterview(db, "lead", {
+      id: row.id,
+      version: 0,
+      reason: "Confirm consent",
+      confirm: true,
+    }).receipt;
+  const change = { id: withdraw(one), person, opening, consent: true };
+  assert.throws(() => restoreInterview(db, "lead", change), { status: 409 });
+  assert.equal(interview(db, "lead", two.id).id, two.id);
+  withdraw(two);
+  assert.throws(() => restoreInterview(db, "lead", change), { status: 409 });
+  assert.equal(withdrawnInterviews(db, "lead").withdrawn.length, 2);
 });
 
 if (process.env.TALENT_TEST_INTERVIEW_WAV) {

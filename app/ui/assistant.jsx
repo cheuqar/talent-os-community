@@ -185,11 +185,15 @@ function Evidence({ preview, answered }) {
   );
 }
 
+function providerLabel(provider) {
+  return provider.id === "qwen" ? t("Qwen（自設伺服器）") : provider.label;
+}
+
 // Keep only the evidence actually quoted in a completed turn. Links belong to
 // that turn, so an earlier A2 cannot point to a later preview's A2.
-function completedTurn(preview, result) {
+function completedTurn(preview, result, selected) {
   return {
-    provider: result.provider,
+    provider: providerLabel(selected),
     model: result.model,
     question: preview.question,
     subjects: preview.subjects,
@@ -221,8 +225,7 @@ function Conversation({ turns, onFollow, onClear, busy, answered }) {
         <details key={i} className="assist-turn" open={i === turns.length - 1}>
           <summary>
             <span>
-              {t("第 {number} 輪", { number: i + 1 })} ·{" "}
-              {turn.provider === "openai" ? "OpenAI" : "OpenCode Go"} ·{" "}
+              {t("第 {number} 輪", { number: i + 1 })} · {turn.provider} ·{" "}
               {turn.model}
             </span>
             <strong>{turn.question}</strong>
@@ -369,7 +372,7 @@ export default function Assistant({ q = {} }) {
       }
       const data = await request("", payload, controller.signal);
       if (action === "ask") {
-        const turn = completedTurn(preview, data);
+        const turn = completedTurn(preview, data, selected);
         setTurns((previous) => [...previous, turn]);
         setAnswered(true);
       } else setPreview(data);
@@ -539,7 +542,7 @@ export default function Assistant({ q = {} }) {
                   <option value="">{t("只在本機核對")}</option>
                   {providers.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.label}
+                      {providerLabel(p)}
                       {p.demoLocalOnly
                         ? t("（已停用）")
                         : p.configured
@@ -567,18 +570,30 @@ export default function Assistant({ q = {} }) {
                 </Field>
               )}
               {providers.some((p) => p.demoLocalOnly) ? (
-                <small>{t("示範工作區只供本機核對，已停用雲端 AI。")}</small>
+                <small>
+                  {t("這個工作區只供本機核對，已停用所有 AI 供應商。")}
+                </small>
               ) : scope.data && !scope.data.canSend ? (
                 <small>
                   {t("你可在本機查看資料。只有職位管理人員可傳送至供應商。")}
                 </small>
               ) : selected && !selected.configured ? (
                 <small>
-                  {t("此供應商尚未設定金鑰。你可繼續在本機核對資料。")}
+                  {selected.id === "qwen"
+                    ? t(
+                        "伺服器尚未設定有效的自託管 Qwen 服務。仍可使用本機資料。",
+                      )
+                    : t("此供應商尚未設定金鑰。你可繼續在本機核對資料。")}
+                </small>
+              ) : selected?.id === "qwen" ? (
+                <small>
+                  {t(
+                    "資料會傳送至機構指定的 Qwen 伺服器。請先核對摘錄和分享權限。",
+                  )}
                 </small>
               ) : !providers.some((p) => p.configured) ? (
                 <small>
-                  {t("未設定 AI 金鑰，仍可在本機並列資料和開啟原文。")}
+                  {t("尚未設定 AI 供應商，仍可在本機並列資料和開啟原文。")}
                 </small>
               ) : (
                 <small>
@@ -626,8 +641,10 @@ export default function Assistant({ q = {} }) {
             {ready && !answered && (
               <div className="assist-approval">
                 <h3>
-                  {t("傳送至 {provider}", { provider: selected.label })} ·{" "}
-                  {model}
+                  {t("傳送至 {provider}", {
+                    provider: providerLabel(selected),
+                  })}{" "}
+                  · {model}
                 </h3>
                 <p>
                   {t(

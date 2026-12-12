@@ -6,6 +6,7 @@ import { rm } from "node:fs/promises";
 import { setTimeout as wait } from "node:timers/promises";
 import { connect } from "../lib/store.mjs";
 import { seedDemo } from "../lib/fixture.mjs";
+import { assistantFixture } from "../tests/assistant-fixture.mjs";
 const workspace = "check-" + randomUUID();
 process.env.TALENT_WORKSPACE = workspace;
 const db = connect();
@@ -17,6 +18,18 @@ await once(probe, "listening");
 const { port } = probe.address();
 await new Promise((resolve) => probe.close(resolve));
 const base = "http://127.0.0.1:" + port;
+const qwen = await assistantFixture();
+const isolatedEnvironment = {
+  ...process.env,
+  TALENT_DEMO_CLOUD: "1",
+  TALENT_DEMO_LOCAL_ONLY: "0",
+  OPENAI_API_KEY: "",
+  OPENCODE_API_KEY: "",
+  NEXT_TELEMETRY_DISABLED: "1",
+  QWEN_BASE_URL: qwen.url,
+  QWEN_MODEL: "",
+  QWEN_API_KEY: "",
+};
 const server = spawn(
   process.execPath,
   [
@@ -27,7 +40,7 @@ const server = spawn(
     "-p",
     String(port),
   ],
-  { stdio: "inherit" },
+  { stdio: "inherit", env: isolatedEnvironment },
 );
 const stopped = once(server, "exit");
 try {
@@ -57,7 +70,7 @@ try {
     {
       stdio: "inherit",
       env: {
-        ...process.env,
+        ...isolatedEnvironment,
         TALENT_TEST_URL: base,
         TALENT_TEST_WORKSPACE: workspace,
       },
@@ -68,5 +81,6 @@ try {
 } finally {
   if (server.exitCode === null) server.kill("SIGTERM");
   await stopped;
+  await qwen.close();
   await rm("data/" + workspace, { recursive: true, force: true });
 }

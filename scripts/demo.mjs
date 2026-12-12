@@ -5,8 +5,8 @@ import { seedDemo } from "../lib/fixture.mjs";
 
 // Keep the one-command tour independent of any selected operator workspace.
 process.env.TALENT_WORKSPACE = "community-demo";
-process.env.TALENT_DEMO_LOCAL_ONLY =
-  process.env.TALENT_DEMO_CLOUD === "1" ? "0" : "1";
+if (process.env.TALENT_DEMO_LOCAL_ONLY !== "1")
+  process.env.TALENT_DEMO_LOCAL_ONLY = process.env.TALENT_DEMO_CLOUD === "1" ? "0" : "1";
 const db = connect();
 try {
   if (!db.prepare("SELECT 1 FROM users LIMIT 1").get()) seedDemo(db);
