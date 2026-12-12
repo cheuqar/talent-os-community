@@ -4,6 +4,8 @@ Open **Recruiter assistant** to check a role brief, prepare interview questions 
 
 The workspace starts in English. Choose **繁體中文** in the language menu for Hong Kong Traditional Chinese. Suggested questions, instructions and model answers follow your selection. Source text and quotations stay in their original language.
 
+For Traditional Chinese responses, the server uses [opencc-js](https://github.com/nk2028/opencc-js) offline to convert only the generated observation and follow-up question to Hong Kong characters. Names and technical terms such as PostgreSQL can remain in English. The converter never touches the recruiter’s input, records, quotations or citations. The server loads the converter on demand. The package includes its MIT licence and Apache-2.0 dictionary notices.
+
 ## Review a role or two people
 
 1. Choose an opening. If you want to check the brief alone, leave candidate A blank. To compare experience, select A and B. The list includes the opening's applicants and profiles you curate. If two people have the same name, check the short identifier beside each name before selecting them.
@@ -12,7 +14,7 @@ The workspace starts in English. Choose **繁體中文** in the language menu fo
 4. Select **Preview evidence**. Check the question, job brief (J1), and each person's evidence (A1, B1 and any numbered transcript segments). The links open the original records. A profile includes the headline and background visible to its curator. An application alone establishes only that a person applied. A note flags any opening or profile text shortened to 8,000 characters.
 5. For optional AI assistance, select a configured provider and model in **Review mode**. An opening manager must review the excerpts and explicitly confirm permission to send. A transcript requires separate permission to share with that provider. Select **Ask the assistant** to send one request. The server binds approval to the current session, preview, provider and model. Changing the provider or model clears the confirmation and invalidates the previous approval for the new selection. Changing the question or sources requires a new preview.
 
-Check each observation against the original evidence. A returned quote must occur in a supplied excerpt for the corresponding person or role. Matching text cannot establish the truth of a claim, identify an uncertain speaker or guarantee the model's interpretation. Treat missing evidence as an open question. Human recruiters own hiring decisions. The assistant cannot advance applications, issue offers, contact people or change records.
+Check each observation against its own citation. An opening describes an employer’s requirements. A profile records background information, and the approved interview text records what the speaker said. A candidate’s application confirms that they applied. Details from the brief can guide a question, but they cannot establish someone’s experience. A returned quote must occur in a supplied excerpt for the corresponding person or role. Matching text cannot establish the truth of a claim, identify an uncertain speaker or guarantee the model's interpretation. Treat missing evidence as an open question. Human recruiters own hiring decisions. The assistant cannot advance applications, issue offers, contact people or change records.
 
 ## Follow up on a citation
 
@@ -40,7 +42,7 @@ The menu indicates whether the server has a configuration. It does not contact t
 
 ## Self-hosted Qwen
 
-The primary self-hosted recruiter model is [Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B). It handles text requests in the assistant. Interview transcription uses a separate speech model. The app neither downloads model weights nor starts a GPU server.
+The primary self-hosted recruiter model is **Qwen/Qwen4-35B-A3B**. It handles text requests in the assistant. Operators run the model server separately. Interview transcription uses its own speech model. [Official model card](https://huggingface.co/Qwen/Qwen4-35B-A3B) · [Measured AWS results](benchmarks/qwen4-35b-a3b.md)
 
 1. Use an existing approved [vLLM deployment for Qwen4-35B-A3B](https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B) or an equivalent private server with [OpenAI-compatible Chat Completions](https://docs.vllm.ai/en/stable/serving/online_serving/). Keep the service on loopback, use an authenticated tunnel, or protect the internal connection with HTTPS and a bearer token. Review inference-server access, logging and retention before using recruitment records.
 2. Set the variables below on the **Talent OS server**. For a tunnel, use its loopback address as seen by that server. Restart Talent OS. When Talent OS runs on another machine, its loopback address points to that machine.
@@ -110,7 +112,9 @@ The score report goes to standard output. It omits endpoint addresses, credentia
 
 Per-sample `elapsedMs` includes evidence preparation, local approval and access checks, Pi setup, network and model time, response validation and scoring. It excludes browser rendering. Total elapsed time also includes creating the fictional records, running the local checks and waiting for failed requests.
 
-Each citation must have the expected source ID and an exact quote with at least 15 ASCII letters or digits or six Han characters. Separate fact checks look for weekly counts at two stores in the brief, monthly counts at six shops for A, weekly checks at two stores for B, three return documents in the interview, and an explicit application-only evidence gap. Language checks use character proportions, punctuation and a sample of simplified Chinese characters. These patterns can miss errors or reject a valid paraphrase. A recruiter should assess relevance, meaning and follow-up quality separately.
+Each citation must have the expected source ID and an exact quote with at least 15 ASCII letters or digits or six Han characters. Separate fact checks look for weekly counts at two stores in the brief, monthly counts at six shops for A, weekly checks at two stores for B, three return documents in the interview, and an explicit application-only evidence gap. Language checks use character proportions, punctuation and a sample of simplified Chinese characters. The checks score the same generated prose that recruiters see after character conversion. They cannot assess the model’s original spelling or detect every mixed-language phrase.
+
+Keep the automatic score and the human assessment separate. For example, the fixed comparison check expects a count before the shop noun, as in “六間分店”. A sentence that puts the same count last, such as “分店數量為六間”, can fail that check even when the count and frequency are correct. Retain the original score and record this separately as a false negative. A passing check can also miss a follow-up that assumes an undocumented problem. Review each observation and question against the cited evidence before use.
 
 Use `--review-file` to save only the validated fictional answers, quotes, suggested questions and checks for human review. Give a new absolute filename in an existing private directory **outside the checkout**. For example, append `--review-file "$HOME/assistant-review.json"` to the command on macOS or Linux. Existing files are never overwritten. The file is created with owner-only permissions on POSIX systems. On Windows, select a directory protected by your account’s access controls. Treat generated text as untrusted and keep review files private.
 

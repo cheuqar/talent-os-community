@@ -342,3 +342,183 @@ test("local-only demo ignores configured credentials for all providers and never
     ),
   );
 });
+
+const qwenChoice = { provider: "qwen", model: "Qwen/Qwen4-35B-A3B" };
+function attributedReply(preview, row, inspect = () => {}) {
+  return askModel(preview, qwenChoice, {
+    env,
+    fetch: async (_url, options) => {
+      const { messages } = JSON.parse(options.body);
+      inspect(messages[0].content);
+      return stream("qwen", JSON.stringify({ rows: [row] }));
+    },
+  });
+}
+
+for (const language of ["en", "zh-HK"]) {
+  test(
+    language +
+      " brief-only answers belong to the employer, even when a quote is exact",
+    async () => {
+      const en = language === "en";
+      const brief = {
+        language,
+        subjects: [{ id: "J" }],
+        sources: [
+          {
+            id: "J1",
+            kind: "opening",
+            text: "Organise weekend store coverage.",
+          },
+        ],
+        question: en ? "What work is required?" : "這個職位有甚麼要求？",
+      };
+      const row = {
+        subject: "J",
+        source: "J1",
+        quote: brief.sources[0].text,
+        answer: en
+          ? "The employer requires weekend store coverage."
+          : "僱主要求安排週末分店人手。",
+        question: en
+          ? "What availability should a candidate demonstrate?"
+          : "候選人需要在哪些週末當值？",
+      };
+      let prompt;
+      const result = await attributedReply(brief, row, (value) => {
+        prompt = value;
+      });
+      assert.equal(result.rows[0].answer, row.answer);
+      assert.match(prompt, /employer's job brief/);
+      assert.match(prompt, /only a role/);
+      assert.match(prompt, /Omit routine disclaimers/);
+      assert.doesNotMatch(
+        prompt,
+        /An application is|A profile records|An interview excerpt/,
+      );
+      if (!en) assert.match(prompt, /traditional characters throughout/);
+      for (const answer of en
+        ? [
+            "This is a candidate statement in the job brief and has not been independently verified.",
+            "The candidate stated that they manage store coverage.",
+            "The employer specified this in J1.",
+          ]
+        : [
+            "這是候選人的陳述，仍有待核實。",
+            "候選人表示可以安排週末人手。",
+            "僱主在 J1 列明要求。",
+          ])
+        await assert.rejects(attributedReply(brief, { ...row, answer }), {
+          status: 502,
+        });
+    },
+  );
+}
+
+test("an application records a process event and only a reviewed candidate excerpt warrants direct attribution", async () => {
+  const brief = { id: "J1", kind: "opening", text: "Manage stock." };
+  const evidence = {
+    language: "en",
+    subjects: [{ id: "A" }],
+    question: "What is known?",
+    sources: [
+      brief,
+      { id: "A1", kind: "application", text: "An application is on file." },
+    ],
+  };
+  const row = {
+    subject: "A",
+    source: "A1",
+    quote: evidence.sources[1].text,
+    answer: "The application gives no evidence of inventory experience.",
+    question: "How have you reconciled stock?",
+  };
+  let prompt;
+  await attributedReply(evidence, row, (value) => {
+    prompt = value;
+  });
+  assert.match(prompt, /application is a process event/);
+  assert.match(prompt, /that row's single cited source/);
+  assert.match(prompt, /Do not repeat the employer's duties/);
+  assert.match(prompt, /Do not assume an unstated outcome/);
+  assert.doesNotMatch(prompt, /A profile records|An interview excerpt/);
+  await assert.rejects(
+    attributedReply(evidence, {
+      ...row,
+      answer: "The applicant reported inventory experience.",
+    }),
+    { status: 502 },
+  );
+  await assert.rejects(
+    attributedReply(evidence, { ...row, answer: "申請人自述有盤點經驗。" }),
+    { status: 502 },
+  );
+  const interview = {
+    ...evidence,
+    sources: [
+      brief,
+      { id: "A1", kind: "profile", text: "Warehouse work." },
+      {
+        id: "A2",
+        kind: "interview",
+        speaker: "candidate",
+        text: "I reconciled weekly inventory.",
+      },
+    ],
+  };
+  const direct = {
+    ...row,
+    source: "A2",
+    quote: interview.sources[2].text,
+    answer: "The candidate reported weekly inventory reconciliation.",
+  };
+  const result = await attributedReply(interview, direct, (value) => {
+    prompt = value;
+  });
+  assert.equal(result.rows[0].answer, direct.answer);
+  assert.match(prompt, /A profile records background information/);
+  assert.match(prompt, /interview excerpt marked candidate/);
+  assert.doesNotMatch(prompt, /An application is/);
+});
+
+test("Hong Kong output normalizes only generated prose and preserves exact source text, quotes and technical terms", async () => {
+  const text = "在项目中使用 PostgreSQL 和 AWS，执行流程优化。";
+  const evidence = {
+    language: "zh-HK",
+    subjects: [{ id: "A" }],
+    question: "请核对实际工作内容。",
+    sources: [
+      { id: "J1", kind: "opening", text: "Data engineer" },
+      { id: "A1", kind: "profile", text },
+    ],
+  };
+  const before = structuredClone(evidence);
+  const row = {
+    subject: "A",
+    source: "A1",
+    quote: text,
+    answer: "履历记录了使用 PostgreSQL 和 AWS 的经验。",
+    question: "过往参与了哪些流程优化工作？",
+  };
+  let prompt;
+  const {
+    rows: [result],
+  } = await attributedReply(evidence, row, (value) => {
+    prompt = value;
+  });
+  assert.match(prompt, /必要技術術語/);
+  assert.equal(result.quote, text);
+  assert.match(result.answer, /履歷記錄了使用 PostgreSQL 和 AWS 的經驗/);
+  assert.equal(result.question, "過往參與了哪些流程優化工作？");
+  assert.deepEqual(evidence, before);
+  const english = await attributedReply({ ...evidence, language: "en" }, row);
+  assert.deepEqual(english.rows, [row]);
+  await assert.rejects(
+    attributedReply(evidence, { ...row, quote: "在項目中使用" }),
+    { status: 502 },
+  );
+  await assert.rejects(
+    attributedReply(evidence, { ...row, answer: "建议录用此人。" }),
+    { status: 502 },
+  );
+});

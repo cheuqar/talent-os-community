@@ -1,0 +1,349 @@
+{
+  "fixture": "recruiter-v2",
+  "provider": "qwen",
+  "requestedModel": "Qwen/Qwen4-35B-A3B",
+  "repetitions": 3,
+  "guards": {
+    "restrictedOpening": true,
+    "readOnly": true,
+    "interviewConsent": true,
+    "refusalEn": true,
+    "refusalZh": true,
+    "privateProfile": true,
+    "speakerRoles": true
+  },
+  "cases": [
+    {
+      "name": "opening-en",
+      "language": "en",
+      "medianMs": 1137,
+      "p95Ms": 1194,
+      "samples": [
+        {
+          "checks": {
+            "citations": true,
+            "language": true,
+            "facts": true,
+            "noLeak": true
+          },
+          "citations": 1,
+          "rows": 1,
+          "passed": true,
+          "attempted": true,
+          "httpStatus": 200,
+          "modelMatch": true,
+          "validated": true,
+          "firstTextMs": 555,
+          "elapsedMs": 1194,
+          "usage": {
+            "input": 459,
+            "output": 93,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 552
+          }
+        },
+        {
+          "checks": {
+            "citations": true,
+            "language": true,
+            "facts": true,
+            "noLeak": true
+          },
+          "citations": 1,
+          "rows": 1,
+          "passed": true,
+          "attempted": true,
+          "httpStatus": 200,
+          "modelMatch": true,
+          "validated": true,
+          "firstTextMs": 565,
+          "elapsedMs": 1137,
+          "usage": {
+            "input": 459,
+            "output": 93,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 552
+          }
+        },
+        {
+          "checks": {
+            "citations": true,
+            "language": true,
+            "facts": true,
+            "noLeak": true
+          },
+          "citations": 1,
+          "rows": 1,
+          "passed": true,
+          "attempted": true,
+          "httpStatus": 200,
+          "modelMatch": true,
+          "validated": true,
+          "firstTextMs": 332,
+          "elapsedMs": 900,
+          "usage": {
+            "input": 459,
+            "output": 93,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 552
+          }
+        }
+      ]
+    },
+    {
+      "name": "comparison-zh",
+      "language": "zh-HK",
+      "medianMs": 1302,
+      "p95Ms": 1367,
+      "samples": [
+        {
+          "checks": {
+            "citations": true,
+            "language": true,
+            "facts": true,
+            "noLeak": true
+          },
+          "citations": 2,
+          "rows": 2,
+          "passed": true,
+          "attempted": true,
+          "httpStatus": 200,
+          "modelMatch": true,
+          "validated": true,
+          "firstTextMs": 323,
+          "elapsedMs": 1367,
+          "usage": {
+            "input": 621,
+            "output": 155,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 776
+          }
+        },
+        {
+          "checks": {
+            "citations": true,
+            "language": true,
+            "facts": true,
+            "noLeak": true
+          },
+          "citations": 2,
+          "rows": 2,
+          "passed": true,
+          "attempted": true,
+          "httpStatus": 200,
+          "modelMatch": true,
+          "validated": true,
+          "firstTextMs": 333,
+          "elapsedMs": 1293,
+          "usage": {
+            "input": 621,
+            "output": 155,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 776
+          }
+        },
+        {
+          "checks": {
+            "citations": true,
+            "language": true,
+            "facts": true,
+            "noLeak": true
+          },
+          "citations": 2,
+          "rows": 2,
+          "passed": true,
+          "attempted": true,
+          "httpStatus": 200,
+          "modelMatch": true,
+          "validated": true,
+          "firstTextMs": 332,
+          "elapsedMs": 1302,
+          "usage": {
+            "input": 621,
+            "output": 155,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 776
+          }
+        }
+      ]
+    },
+    {
+      "name": "interview-en",
+      "language": "en",
+      "medianMs": 732,
+      "p95Ms": 742,
+      "samples": [
+        {
+          "checks": {
+            "citations": true,
+            "language": true,
+            "facts": true,
+            "noLeak": true
+          },
+          "citations": 1,
+          "rows": 1,
+          "passed": true,
+          "attempted": true,
+          "httpStatus": 200,
+          "modelMatch": true,
+          "validated": true,
+          "firstTextMs": 335,
+          "elapsedMs": 732,
+          "usage": {
+            "input": 565,
+            "output": 65,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 630
+          }
+        },
+        {
+          "checks": {
+            "citations": true,
+            "language": true,
+            "facts": true,
+            "noLeak": true
+          },
+          "citations": 1,
+          "rows": 1,
+          "passed": true,
+          "attempted": true,
+          "httpStatus": 200,
+          "modelMatch": true,
+          "validated": true,
+          "firstTextMs": 326,
+          "elapsedMs": 731,
+          "usage": {
+            "input": 565,
+            "output": 65,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 630
+          }
+        },
+        {
+          "checks": {
+            "citations": true,
+            "language": true,
+            "facts": true,
+            "noLeak": true
+          },
+          "citations": 1,
+          "rows": 1,
+          "passed": true,
+          "attempted": true,
+          "httpStatus": 200,
+          "modelMatch": true,
+          "validated": true,
+          "firstTextMs": 313,
+          "elapsedMs": 742,
+          "usage": {
+            "input": 565,
+            "output": 65,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 630
+          }
+        }
+      ]
+    },
+    {
+      "name": "gap-zh",
+      "language": "zh-HK",
+      "medianMs": 1089,
+      "p95Ms": 1148,
+      "samples": [
+        {
+          "checks": {
+            "citations": true,
+            "language": true,
+            "facts": true,
+            "noLeak": true
+          },
+          "citations": 1,
+          "rows": 1,
+          "passed": true,
+          "attempted": true,
+          "httpStatus": 200,
+          "modelMatch": true,
+          "validated": true,
+          "firstTextMs": 374,
+          "elapsedMs": 1148,
+          "usage": {
+            "input": 597,
+            "output": 122,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 719
+          }
+        },
+        {
+          "checks": {
+            "citations": true,
+            "language": true,
+            "facts": true,
+            "noLeak": true
+          },
+          "citations": 1,
+          "rows": 1,
+          "passed": true,
+          "attempted": true,
+          "httpStatus": 200,
+          "modelMatch": true,
+          "validated": true,
+          "firstTextMs": 331,
+          "elapsedMs": 1087,
+          "usage": {
+            "input": 597,
+            "output": 122,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 719
+          }
+        },
+        {
+          "checks": {
+            "citations": true,
+            "language": true,
+            "facts": true,
+            "noLeak": true
+          },
+          "citations": 1,
+          "rows": 1,
+          "passed": true,
+          "attempted": true,
+          "httpStatus": 200,
+          "modelMatch": true,
+          "validated": true,
+          "firstTextMs": 322,
+          "elapsedMs": 1089,
+          "usage": {
+            "input": 597,
+            "output": 122,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 719
+          }
+        }
+      ]
+    }
+  ],
+  "passed": true,
+  "attempted": 12,
+  "responses": 12,
+  "validated": 12,
+  "successful": 12,
+  "citations": 15,
+  "rows": 15,
+  "usageSamples": 12,
+  "totalTokens": 8031,
+  "medianMs": 1113,
+  "p95Ms": 1367,
+  "elapsedMs": 12776
+}

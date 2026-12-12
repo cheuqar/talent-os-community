@@ -314,7 +314,12 @@ test("an exact one-character quote, wrong stock frequency, wrong return count an
           source: source.id,
           quote: source.text[0],
           answer: answers[source.kind],
-          question: zh ? "實際參與了哪些工作？" : "How was the work shared?",
+          question:
+            source.kind === "application"
+              ? "What evidence could we check?"
+              : zh
+                ? "實際參與了哪些工作？"
+                : "How was the work shared?",
         };
       });
       return completion(JSON.stringify({ rows }));
@@ -334,6 +339,10 @@ test("an exact one-character quote, wrong stock frequency, wrong return count an
   assert.equal(comparison.facts, false);
   assert.equal(interview.facts, false);
   assert.equal(gap.language, false);
+  // Script normalization preserves the negative language control above.
+  // A fully English follow-up still fails the zh-HK benchmark.
+  assert.match(review[3].rows[0].answer, /申請/);
+  assert.doesNotMatch(review[3].rows[0].answer, /申请/);
   assert.ok(review.every((r) => !r.checks.citations));
   assert.doesNotMatch(JSON.stringify(report), /abc|eleven|核对|每週|申请/);
 });
