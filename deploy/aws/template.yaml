@@ -296,6 +296,7 @@ Resources:
                 chmod 0700 /srv/talent-os
                 if [[ -z "$snapshot" ]]; then
                   install -d -m 0700 -o 10001 -g 10001 /srv/talent-os/data
+                  printf '%s\n' "$serial" >/etc/talent-os/initial-volume
                   echo new >/etc/talent-os/state
                 else
                   echo review >/etc/talent-os/state
@@ -318,7 +319,6 @@ Resources:
                 umask 077
                 config=/etc/talent-os
                 data=/srv/talent-os/data
-                state=$(cat "$config/state")
                 image=$(cat "$config/image")
                 serial=$(cat "$config/serial")
                 uuid=$(cat "$config/uuid")
@@ -356,8 +356,18 @@ Resources:
                   unset secret confirm
                 }
 
+                authenticate() {
+                  local prompt=$1 secret
+                  shift
+                  [[ -t 0 ]] || exit 1
+                  IFS= read -rs -p "$prompt" secret
+                  echo
+                  printf '%s' "$secret" | maintain "$@"
+                  unset secret
+                }
+
                 if [[ "${1:-}" == serve ]]; then
-                  [[ "$state" == active ]] || exit 1
+                  [[ $(cat "$config/state") == active ]] || exit 1
                   [[ $(stat -c '%u:%g:%a' "$config/provider.env") == 0:0:600 ]] || exit 1
                   while IFS= read -r setting || [[ -n "$setting" ]]; do
                     case "$setting" in
@@ -371,19 +381,21 @@ Resources:
 
                 exec 9>/run/talent-admin.lock
                 flock -n 9
+                state=$(cat "$config/state")
                 case "$state:${1:-}" in
                   new:)
                     password initial ;;
+                  new:resume-initial|active:resume-initial)
+                    # Written on this host only for a freshly formatted volume.
+                    [[ $# == 1 && -f "$config/initial-volume" ]] || exit 1
+                    [[ $(<"$config/initial-volume") == "$serial" ]] || exit 1
+                    authenticate 'Existing manager password: ' resume-initial ;;
                   review:prepare-restore)
                     maintain prepare-restore
                     exit 0 ;;
                   review:reconcile)
                     if [[ "${3:-}" == withdraw ]]; then
-                      [[ -t 0 ]] || exit 1
-                      IFS= read -rs -p 'Opening manager password: ' secret
-                      echo
-                      printf '%s' "$secret" | maintain "$@"
-                      unset secret
+                      authenticate 'Opening manager password: ' "$@"
                     else
                       maintain "$@" </dev/null
                     fi

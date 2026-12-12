@@ -47,6 +47,8 @@ sudo /usr/local/sbin/talent-admin
 
 Enter and confirm a unique 16–256 character password at the terminal. The account is `manager`, its workspace is `agency`, and the web service starts after initialization. Create individual accounts with `sudo /usr/local/sbin/talent-admin user CONSULTANT_ID "Consultant Name"`. Use `sudo /usr/local/sbin/talent-admin grant CONSULTANT_ID opening OPENING_ID manage` for a specific assignment. Confidential openings require a direct grant. [Workspace administration](workspaces.md)
 
+If the session drops after the first manager password was saved, reconnect as an operator and run `sudo /usr/local/sbin/talent-admin resume-initial`. Enter that same password. The helper verifies the original installation, the manager and the data volume before activating the service. If setup never saved a manager and the volume is empty, run the ordinary first setup again. If a partial database remains or verification fails, preserve that volume offline and provision a fresh stack. A restored snapshot follows the reconciliation procedure below.
+
 Grant recruiters permission to start sessions only against this instance using this stack's **StaffSessionDocument**. Restrict resume and terminate to their own sessions. Keep interactive shells, general forwarding documents and permission to modify the stack with administrators. From a recruiter's workstation run the following command, opening a separate terminal for each active tunnel. For PowerShell, supply the equivalent JSON using your CLI's JSON-file syntax.
 
 ```sh
@@ -54,7 +56,7 @@ aws ssm start-session --region YOUR_REGION --target YOUR_INSTANCE_ID \
   --document-name YOUR_STAFF_SESSION_DOCUMENT --parameters '{"localPortNumber":["4387"]}'
 ```
 
-Open [the sign-in page](http://127.0.0.1:4387) in a dedicated browser profile. If another installation is already on that port, choose a different local port such as `4388` and use that address. The remote port stays fixed. Closing the SSM session closes the tunnel. The application verifies organization access separately from AWS sign-in. [Session Manager access controls](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-getting-started-restrict-access.html)
+Open [the sign-in page](http://127.0.0.1:4387) in a separate browser profile for each installation. If another installation is already on that port, choose a different local port such as `4388` and use that address. The remote port stays fixed. Sign out of Talent OS before closing the SSM tunnel. The application verifies organization access separately from AWS sign-in. [Session Manager access controls](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-getting-started-restrict-access.html)
 
 ## Select an inference service
 

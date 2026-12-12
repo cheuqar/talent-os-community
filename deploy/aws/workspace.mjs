@@ -91,6 +91,23 @@ function reconcile([name, action, principal, ...args]) {
   }
 }
 
+// An interrupted first launch may already have committed the manager. Verify
+// that exact account without changing its password or retaining a new session.
+function resumeInitial() {
+  checkVolume(false);
+  const password = readFileSync(0, "utf8");
+  const db = new Database(file(workspace), { fileMustExist: true });
+  try {
+    db.transaction(() => {
+      check(db.prepare("SELECT 1 FROM users WHERE id='manager' AND enabled=1 AND admin=1").get());
+      const token = login(db, "manager", password);
+      check(db.prepare("DELETE FROM sessions WHERE token=?").run(hash(token)).changes === 1);
+    }).immediate();
+  } finally {
+    db.close();
+  }
+}
+
 function account(first, args) {
   const [id, display, flag] = first ? ["manager", "Recruitment manager", "--admin"] : args;
   check(first || args.length === 2 || (args.length === 3 && flag === "--admin"));
@@ -120,6 +137,7 @@ try {
   const [command, ...args] = process.argv.slice(2);
   check(process.env.TALENT_WORKSPACE === workspace);
   if (command === "initial" && !args.length) account(true, args);
+  else if (command === "resume-initial" && !args.length) resumeInitial();
   else if (command === "user") account(false, args);
   else if (command === "reconcile") reconcile(args);
   else if (command === "prepare-restore" && !args.length) checkVolume(true);

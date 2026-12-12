@@ -188,10 +188,21 @@ test(
 
 function installation(t) {
   const cwd = mkdtempSync(join(tmpdir(), "talent-stack-"));
-  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const connections = [];
+  t.after(() => {
+    for (const connection of connections) {
+      if (connection.open) connection.close();
+    }
+    rmSync(cwd, { recursive: true, force: true });
+  });
   const data = join(cwd, "data");
   mkdirSync(data);
   const db = (name) => join(data, name, "portfolio.sqlite");
+  const open = (name) => {
+    const connection = new Database(db(name));
+    connections.push(connection);
+    return connection;
+  };
   const run = (args, input = "", expected = 0) => {
     const result = spawnSync(process.execPath, [deploy("workspace.mjs"), ...args], {
       cwd,
@@ -203,19 +214,18 @@ function installation(t) {
     assert.equal(result.status, expected, result.stderr);
     return result.stdout;
   };
-  return { run, data, db };
+  return { run, data, db, open };
 }
 
 test("first-use manager is private, cannot be reset by replay, and a restart preserves sessions", (t) => {
-  const { run, data, db } = installation(t);
+  const { run, data, db, open } = installation(t);
   const password = "fictional private password";
   run(["initial"], "too short", 1);
   assert.ok(!existsSync(db("agency")));
   run(["initial"], password);
   run(["initial"], password + "2", 1);
   run(["user", "recruiter", "Recruiter"], password);
-  const agency = new Database(db("agency"));
-  t.after(() => agency.close());
+  const agency = open("agency");
   const rows = agency.prepare("SELECT id, admin FROM users ORDER BY id").all();
   assert.deepEqual(rows, [
     { id: "manager", admin: 1 },
@@ -260,7 +270,7 @@ test("restore clears every workspace, including dormant copies, and fails closed
 });
 
 test("offline review preserves opening grants and withdrawal authentication before reopening", (t) => {
-  const { run, data, db } = installation(t);
+  const { run, data, db, open } = installation(t);
   mkdirSync(join(data, "agency"));
   const sample = setup(db("agency"));
   const opening = sample.add("fixed", 2, { restricted: true, grantCreator: true });
@@ -286,8 +296,7 @@ test("offline review preserves opening grants and withdrawal authentication befo
   run(review("disable", "lead"), "", 1);
   run(["reconcile", "../agency", "disable", "lead"], "", 1);
   run(["prepare-restore"]);
-  const restored = new Database(db("agency"));
-  t.after(() => restored.close());
+  const restored = open("agency");
   assert.equal(restored.prepare("SELECT count(*) FROM sessions").pluck().get(), 0);
   assert.equal(
     restored.prepare("SELECT count(*) FROM grants WHERE actor='second'").pluck().get(),
@@ -296,3 +305,95 @@ test("offline review preserves opening grants and withdrawal authentication befo
   assert.equal(restored.prepare("SELECT enabled FROM users WHERE id='second'").pluck().get(), 0);
   assert.throws(() => checkPlaybackAccess(restored, "lead", id), { status: 404 });
 });
+
+test("a saved manager can resume setup without a reset, a new session or a second account", (t) => {
+  const { run, db, open } = installation(t);
+  const password = "fictional saved password";
+  const resume = ["resume-initial"];
+  run(resume, password, 1);
+  assert.ok(!existsSync(db("agency")));
+  run(["initial"], password);
+  run(resume, "fictional wrong password", 1);
+  run(resume, password);
+  run(["user", "spare", "Spare", "--admin"], "fictional spare password");
+  const agency = open("agency");
+  login(agency, "manager", password);
+  const rows = (table) => agency.prepare("SELECT * FROM " + table + " ORDER BY rowid").all();
+  const accounts = rows("users");
+  const sessions = rows("sessions");
+  run(resume, password);
+  run(resume, "fictional spare password", 1);
+  run(["resume-initial", "spare"], "fictional spare password", 1);
+  assert.deepEqual(rows("users"), accounts);
+  assert.deepEqual(rows("sessions"), sessions);
+  agency.prepare("UPDATE users SET admin=0 WHERE id='manager'").run();
+  run(resume, password, 1);
+  agency.prepare("UPDATE users SET admin=1, enabled=0 WHERE id='manager'").run();
+  run(resume, password, 1);
+});
+
+test("a partially initialized database without a saved manager remains offline and untouched", (t) => {
+  const { run, data, db } = installation(t);
+  mkdirSync(join(data, "agency"));
+  const unused = new Database(db("agency"));
+  unused.exec("CREATE TABLE users(id TEXT, admin INTEGER, enabled INTEGER)");
+  unused.close();
+  const before = readFileSync(db("agency"));
+  run(["resume-initial"], "fictional saved password", 1);
+  run(["initial"], "fictional new password", 1);
+  assert.deepEqual(readFileSync(db("agency")), before);
+});
+
+test(
+  "the actual setup branches reject restores and retry a failed service enable",
+  {
+    skip: process.platform === "win32",
+  },
+  (t) => {
+    const config = mkdtempSync(join(tmpdir(), "talent-admin-"));
+    t.after(() => rmSync(config, { recursive: true, force: true }));
+    const start = admin.indexOf('case "$state:');
+    assert.ok(start > 0);
+    const dispatch = admin.slice(start);
+    const marker = join(config, "initial-volume");
+    const invoke = (state, auth, unit) =>
+      spawnSync("/bin/bash", ["-s", "--", "resume-initial"], {
+        env: {
+          PATH: "/missing",
+          config,
+          state,
+          serial: "volabc",
+          auth: String(auth),
+          unit: String(unit),
+        },
+        encoding: "utf8",
+        input: [
+          "set -euo pipefail",
+          'authenticate() { [[ "$2" == resume-initial ]] || exit 1; return "$auth"; }',
+          'maintain() { [[ "$1" == check ]] || exit 1; }',
+          'mv() { echo "$(<"$1")" >"$2"; }',
+          'systemctl() { echo "$*"; return "$unit"; }',
+          dispatch,
+        ].join("\n"),
+      });
+    const blocked = (state, auth = 0) => {
+      const result = invoke(state, auth, 0);
+      assert.notEqual(result.status, 0);
+      assert.equal(result.stdout, "");
+      assert.ok(!existsSync(join(config, "state")));
+    };
+    blocked("active");
+    writeFileSync(marker, "volwrong\n");
+    blocked("new");
+    writeFileSync(marker, "volabc\n");
+    blocked("review");
+    blocked("new", 1);
+    blocked("active", 1);
+    assert.equal(invoke("new", 0, 17).status, 17);
+    const savedState = readFileSync(join(config, "state"), "utf8").trim();
+    assert.equal(savedState, "active");
+    const retry = invoke(savedState, 0, 0);
+    assert.equal(retry.status, 0, retry.stderr);
+    assert.equal(retry.stdout.trim(), "enable --now talent-os.service");
+  },
+);
