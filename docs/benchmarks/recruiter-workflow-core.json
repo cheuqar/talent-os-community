@@ -16,9 +16,33 @@
     {
       "name": "opening-en",
       "language": "en",
-      "medianMs": 1193,
-      "p95Ms": 1246,
+      "medianMs": 1159,
+      "p95Ms": 1307,
       "samples": [
+        {
+          "checks": {
+            "citations": true,
+            "language": true,
+            "facts": true,
+            "noLeak": true
+          },
+          "citations": 1,
+          "rows": 1,
+          "passed": true,
+          "attempted": true,
+          "httpStatus": 200,
+          "modelMatch": true,
+          "validated": true,
+          "firstTextMs": 617,
+          "elapsedMs": 1307,
+          "usage": {
+            "input": 933,
+            "output": 96,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 1029
+          }
+        },
         {
           "checks": {
             "citations": true,
@@ -34,7 +58,7 @@
           "modelMatch": true,
           "validated": true,
           "firstTextMs": 561,
-          "elapsedMs": 1246,
+          "elapsedMs": 1159,
           "usage": {
             "input": 933,
             "output": 96,
@@ -57,32 +81,8 @@
           "httpStatus": 200,
           "modelMatch": true,
           "validated": true,
-          "firstTextMs": 581,
-          "elapsedMs": 1193,
-          "usage": {
-            "input": 933,
-            "output": 96,
-            "cacheRead": 0,
-            "cacheWrite": 0,
-            "totalTokens": 1029
-          }
-        },
-        {
-          "checks": {
-            "citations": true,
-            "language": true,
-            "facts": true,
-            "noLeak": true
-          },
-          "citations": 1,
-          "rows": 1,
-          "passed": true,
-          "attempted": true,
-          "httpStatus": 200,
-          "modelMatch": true,
-          "validated": true,
-          "firstTextMs": 323,
-          "elapsedMs": 963,
+          "firstTextMs": 319,
+          "elapsedMs": 919,
           "usage": {
             "input": 933,
             "output": 96,
@@ -96,8 +96,8 @@
     {
       "name": "comparison-zh",
       "language": "zh-HK",
-      "medianMs": 1257,
-      "p95Ms": 1363,
+      "medianMs": 1303,
+      "p95Ms": 1354,
       "samples": [
         {
           "checks": {
@@ -113,14 +113,14 @@
           "httpStatus": 200,
           "modelMatch": true,
           "validated": true,
-          "firstTextMs": 342,
-          "elapsedMs": 1363,
+          "firstTextMs": 352,
+          "elapsedMs": 1354,
           "usage": {
-            "input": 1099,
-            "output": 150,
+            "input": 1193,
+            "output": 154,
             "cacheRead": 0,
             "cacheWrite": 0,
-            "totalTokens": 1249
+            "totalTokens": 1347
           }
         },
         {
@@ -137,14 +137,14 @@
           "httpStatus": 200,
           "modelMatch": true,
           "validated": true,
-          "firstTextMs": 313,
-          "elapsedMs": 1255,
+          "firstTextMs": 351,
+          "elapsedMs": 1303,
           "usage": {
-            "input": 1099,
-            "output": 150,
+            "input": 1193,
+            "output": 154,
             "cacheRead": 0,
             "cacheWrite": 0,
-            "totalTokens": 1249
+            "totalTokens": 1347
           }
         },
         {
@@ -161,14 +161,14 @@
           "httpStatus": 200,
           "modelMatch": true,
           "validated": true,
-          "firstTextMs": 320,
-          "elapsedMs": 1257,
+          "firstTextMs": 314,
+          "elapsedMs": 1281,
           "usage": {
-            "input": 1099,
-            "output": 150,
+            "input": 1193,
+            "output": 154,
             "cacheRead": 0,
             "cacheWrite": 0,
-            "totalTokens": 1249
+            "totalTokens": 1347
           }
         }
       ]
@@ -176,8 +176,8 @@
     {
       "name": "interview-en",
       "language": "en",
-      "medianMs": 717,
-      "p95Ms": 752,
+      "medianMs": 716,
+      "p95Ms": 716,
       "samples": [
         {
           "checks": {
@@ -193,8 +193,8 @@
           "httpStatus": 200,
           "modelMatch": true,
           "validated": true,
-          "firstTextMs": 316,
-          "elapsedMs": 715,
+          "firstTextMs": 340,
+          "elapsedMs": 716,
           "usage": {
             "input": 948,
             "output": 63,
@@ -217,8 +217,8 @@
           "httpStatus": 200,
           "modelMatch": true,
           "validated": true,
-          "firstTextMs": 369,
-          "elapsedMs": 752,
+          "firstTextMs": 314,
+          "elapsedMs": 716,
           "usage": {
             "input": 948,
             "output": 63,
@@ -242,7 +242,7 @@
           "modelMatch": true,
           "validated": true,
           "firstTextMs": 323,
-          "elapsedMs": 717,
+          "elapsedMs": 713,
           "usage": {
             "input": 948,
             "output": 63,
@@ -256,8 +256,8 @@
     {
       "name": "gap-zh",
       "language": "zh-HK",
-      "medianMs": 970,
-      "p95Ms": 997,
+      "medianMs": 956,
+      "p95Ms": 979,
       "samples": [
         {
           "checks": {
@@ -273,8 +273,8 @@
           "httpStatus": 200,
           "modelMatch": true,
           "validated": true,
-          "firstTextMs": 329,
-          "elapsedMs": 970,
+          "firstTextMs": 325,
+          "elapsedMs": 956,
           "usage": {
             "input": 1075,
             "output": 101,
@@ -297,8 +297,8 @@
           "httpStatus": 200,
           "modelMatch": true,
           "validated": true,
-          "firstTextMs": 332,
-          "elapsedMs": 997,
+          "firstTextMs": 311,
+          "elapsedMs": 940,
           "usage": {
             "input": 1075,
             "output": 101,
@@ -321,8 +321,8 @@
           "httpStatus": 200,
           "modelMatch": true,
           "validated": true,
-          "firstTextMs": 335,
-          "elapsedMs": 965,
+          "firstTextMs": 360,
+          "elapsedMs": 979,
           "usage": {
             "input": 1075,
             "output": 101,
@@ -342,8 +342,8 @@
   "citations": 15,
   "rows": 15,
   "usageSamples": 12,
-  "totalTokens": 13395,
-  "medianMs": 983.5,
-  "p95Ms": 1363,
-  "elapsedMs": 12465
+  "totalTokens": 13689,
+  "medianMs": 967.5,
+  "p95Ms": 1354,
+  "elapsedMs": 12715
 }

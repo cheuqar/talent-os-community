@@ -353,7 +353,7 @@ test("the Traditional Chinese profile link opens preparation, separates brief an
   ).toBeDisabled();
 });
 
-test("the help card selects guided preparation and a single session cannot move its approvals between organisation profiles", async ({
+test("the help card selects guided preparation and a restored organisation needs a new session and approvals", async ({
   page,
   baseURL,
 }) => {
@@ -370,8 +370,8 @@ test("the help card selects guided preparation and a single session cannot move 
     person,
   );
 
-  // A cloned disposable database has identical actor, record IDs and
-  // session. Only the trusted organisation differs.
+  // The disposable copy includes identical record IDs, users and saved
+  // sessions. Each organisation must still sign in independently.
   const db = browserWorkspace();
   const session = login(db, "lead", "NorthPier-demo");
   const snapshot = db.serialize();
@@ -408,6 +408,12 @@ test("the help card selects guided preparation and a single session cannot move 
           ...data,
         },
       });
+    expect((await request("second")).status()).toBe(401);
+    const signIn = await page.request.post("/api/workspace", {
+      headers: { "x-talent-organization": "second" },
+      data: { action: "login", user: "lead", password: "NorthPier-demo" },
+    });
+    expect(signIn.status()).toBe(200);
     const first = await (await request("first")).json();
     const second = await (await request("second")).json();
     expect(first.token).toMatch(/^[0-9a-f]{64}$/);

@@ -8,7 +8,7 @@ A local-first recruitment workspace for agencies. Move from a client brief to a 
 
 ## Try it locally
 
-Install **Node.js 24** and npm. From the project directory run:
+Install **Node.js 24.24.0 or a later 24.x security release** and npm. From the project directory run:
 
 ```sh
 npm ci

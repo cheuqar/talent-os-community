@@ -7,6 +7,8 @@ import { askModel, providerOptions } from "../lib/assistant-models.mjs";
 // Never resolve or contact an operator's account when running the tests.
 const env = {
   OPENAI_API_KEY: "fictional-openai",
+  OPENAI_ORG_ID: "fictional-organization",
+  OPENAI_PROJECT_ID: "fictional-project",
   OPENCODE_API_KEY: "fictional-go",
   QWEN_BASE_URL: "http://127.0.0.1:8000/v1",
   QWEN_API_KEY: "fictional-qwen",
@@ -112,6 +114,14 @@ for (const { id: provider, models } of providerOptions(env)) {
                 ? env.QWEN_API_KEY
                 : env.OPENCODE_API_KEY),
         );
+        const headers = new Headers(options.headers);
+        assert.equal(options.redirect, "error");
+        assert.equal(headers.get("openai-organization"), openai ? env.OPENAI_ORG_ID : null);
+        assert.equal(headers.get("openai-project"), openai ? env.OPENAI_PROJECT_ID : null);
+        assert.deepEqual([...headers.keys()].sort(), [
+          "accept", "authorization", "content-type",
+          ...(openai ? ["openai-organization", "openai-project"] : []),
+        ]);
         const payload = JSON.parse(options.body);
         assert.equal(payload.model, model);
         if (openai) assert.equal(payload.store, false);

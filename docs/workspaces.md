@@ -27,7 +27,19 @@ npm run workspace -- revoke consultant opening OPENING_ID
 
 Restricted openings need an explicit opening grant, including for administrators. Client read and manage grants cover ordinary openings. A label grant provides the record name and references for navigation. A batch manager with client navigation access can create openings in that batch and receives management access to each opening they create. Batch management, task ownership and assignment alone do not grant access to confidential openings. Before removing the last management grant for a consultant with pending placements or unfinished follow-ups, hand over or resolve that work. Login sessions expire after 12 hours.
 
-The SQLite file is `data/<workspace>/portfolio.sqlite`. Keep the workspace directory private. For an offline backup, stop all writers and copy the entire workspace directory. Restore the copy under a fresh workspace name, then start the server with that name. The same database holds CVs, source documents, original interview recordings and transcript revisions. Treat its backups as confidential. Local transcription models can be downloaded again.
+The SQLite file is `data/<workspace>/portfolio.sqlite`. Keep the workspace directory private. For an offline backup, stop all writers and copy the entire workspace directory. Follow the restore procedure below before opening a copy. The same database holds CVs, source documents, original interview recordings and transcript revisions. Treat its backups as confidential. Local transcription models can be downloaded again.
+
+## Sign-in limits
+
+The server checks sign-in attempts before the password calculation. Five unsuccessful attempts for the same account ID in a rolling minute pause that ID until the oldest failure expires. A successful sign-in clears previous failures for that ID. The same rules and responses apply to unknown accounts. A workspace also starts with 20 attempts and regains one every half second, up to 20. This shared allowance covers successful sign-ins too. Wait for the allowance to recover after HTTP 429.
+
+The limits use the selected workspace, independent of client IP headers. One server process tracks up to 128 recently active workspaces. Idle entries expire after a minute. Restarting the process clears these counters. Multiple server processes each have their own allowance. For a multi-server deployment, enforce shared limits at the trusted entry point.
+
+## Large hiring plans
+
+Each new seat has an individual identifier and a history. Creating these records takes synchronous work while SQLite holds a write transaction. A single operation can add up to 5,000 seats and one intake request can add up to 10,000 across all its lines. Preview applies the same limits. Existing seats and links to previous intake lines do not count towards these limits.
+
+For a target of 12,000 on one opening, create 5,000 seats, then increase the target to 10,000 and finally to 12,000. Existing large openings retain their full history and can be reduced or increased in steps. In a batch, successful lines stay committed. Use the original request and line references when resubmitting the remaining lines to avoid duplicate openings.
 
 ## Organization profiles on a local installation
 
@@ -63,4 +75,24 @@ sqlite3 data/agency/portfolio.sqlite ".backup '/private/backup/agency-snapshot.s
 sqlite3 /private/backup/agency-snapshot.sqlite "PRAGMA integrity_check;"
 ```
 
-Expect `ok`. Copy the organization registry separately if you use profiles. To rehearse a restore, copy the snapshot to a fresh workspace directory as `portfolio.sqlite` and open that workspace. Use the owner credentials to verify a CV or an interview, a placement and its follow-ups. Stop all writers before restoring a database in place. Use local access controls and a retention policy appropriate to the records.
+Expect `ok`. Copy the organization registry separately if you use profiles. Use local access controls and a retention policy appropriate to the records.
+
+A single intake request accepts up to 250 opening lines. Submit larger client requests in parts, retaining the original request and line identifiers when retrying.
+
+## Prepare a restored workspace
+
+1. Stop the destination server and all writers. Keep the original backup intact. For a rehearsal, copy the snapshot into a fresh private directory such as `data/agency-restored/portfolio.sqlite`. For an offline directory backup, copy the full directory together. Keep registry entries pointing at the intended copies.
+2. From the installation directory, run the following command for each restored database before allowing access.
+
+   ```sh
+   npm run workspace -- prepare-restore agency-restored
+   ```
+
+   The explicit workspace name selects the destination even if `TALENT_WORKSPACE` points elsewhere. The command requires an existing independent file, checks SQLite integrity and the workspace tables, then deletes saved sign-ins. Accounts, grants and record histories stay in place. Keep the copy offline if the check fails.
+3. Start the server with the restored workspace selected. Sign in again and verify an interview or CV, a placement and its follow-ups using an authorized account.
+
+For an **in-place restore**, first put the previous destination directory aside with all its SQLite sidecar files. Restore the snapshot into a clean directory under the original workspace name. Run `npm run workspace -- prepare-restore agency` if that name is `agency`. Always run this step, even when restoring to the same file. Overwriting a file can preserve its identity and bring back sessions saved before a sign-out.
+
+Sessions are bound to the workspace path and the database file identity. Users must sign in again when moving or copying a workspace and after upgrading from a version with unbound sessions. A missing historical follow-up reference remains in the event history and has no effect on current tasks. New follow-up edits require a task belonging to that opening.
+
+Before reopening a restored organization, reconcile account disablements and grant revocations since the backup. Reapply recording withdrawals and any other applicable changes in consent or retention. Verify affected records are unavailable to the relevant users before restoring access.

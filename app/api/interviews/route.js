@@ -1,6 +1,7 @@
 import { errorText, requestLanguage } from "../../../lib/locale.mjs";
 import { contentLookup } from "../../../lib/localized-content.mjs";
 import { cookies } from "next/headers";
+import { boundedBody } from "../../../lib/request-body.mjs";
 import { organizationSession } from "../../../lib/organizations.mjs";
 import { actor, Problem, requireThat as check } from "../../../lib/store.mjs";
 import { asrStatus, transcribeAudio } from "../../../lib/interviews-asr.mjs";
@@ -119,14 +120,10 @@ export function POST(request) {
       403,
     );
     const type = request.headers.get("content-type")?.split(";")[0];
-    const size = Number(request.headers.get("content-length"));
     if (type === "multipart/form-data") {
-      check(
-        size > 0 && size <= audioLimit + 65536,
-        "請選擇 128 MB 以內的錄音。",
-        413,
-      );
-      const form = await request.formData().catch(() => {
+      const upload = boundedBody(request, audioLimit + 65536, "請選擇 128 MB 以內的錄音。");
+      const form = await upload.formData().catch((error) => {
+        if (error instanceof Problem) throw error;
         throw new Problem(400, "請選擇有效的錄音檔。");
       });
       const file = form.get("audio");
@@ -147,8 +144,7 @@ export function POST(request) {
       return reply({ ...row, asr: asrStatus() }, row.duplicate ? 200 : 201);
     }
     check(type === "application/json", "資料格式無效。", 415);
-    check(size > 0 && size <= 16 * 1024 * 1024, "逐字稿過大。", 413);
-    const body = await request.json();
+    const body = await boundedBody(request, 16 * 1024 * 1024, "逐字稿過大。").json();
     check(body && typeof body.id === "string", "請選擇面談。", 422);
     const { id, version, action } = body;
     if (action === "withdraw")

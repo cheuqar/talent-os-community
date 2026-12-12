@@ -1,5 +1,7 @@
 import { requestLanguage, errorText } from "../../../lib/locale.mjs";
 import { cookies } from "next/headers";
+import { boundedBody } from "../../../lib/request-body.mjs";
+import { requestLimits, requestWorkspace } from "../../../lib/request-limits.mjs";
 import { organizationSession } from "../../../lib/organizations.mjs";
 import { actor, Problem, requireThat as check } from "../../../lib/store.mjs";
 import {
@@ -59,8 +61,6 @@ export async function GET(request) {
   }
 }
 
-const inFlight = new Set();
-
 export async function POST(request) {
   try {
     const origin = request.headers.get("origin");
@@ -76,14 +76,7 @@ export async function POST(request) {
       "請使用 JSON。",
       415,
     );
-    check(
-      Number(request.headers.get("content-length")) <= 16384,
-      "要求過長。",
-      413,
-    );
-    const raw = await request.text();
-    check(raw.length <= 16384, "要求過長。", 413);
-    const body = JSON.parse(raw);
+    const body = await boundedBody(request, 16384).json();
     check(
       body && ["preview", "authorize", "ask"].includes(body.action),
       "不明操作。",
@@ -104,15 +97,17 @@ export async function POST(request) {
       );
 
     const approved = (db, a, token) => approvedEvidence(db, a, body, token);
-    const preview = await scoped(request, approved);
-    check(!inFlight.has(preview.token), "這項要求正在處理中。");
-    inFlight.add(preview.token);
+    const { preview, workspace } = await scoped(request, (db, a, token) => ({
+      preview: approved(db, a, token),
+      workspace: requestWorkspace(db),
+    }));
+    const release = requestLimits.startInference(workspace, preview.token);
     try {
       const result = await askModel(preview, body, { signal: request.signal });
       await scoped(request, approved);
       return reply(result);
     } finally {
-      inFlight.delete(preview.token);
+      release();
     }
   } catch (error) {
     return failure(error, request);

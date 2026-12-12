@@ -30,11 +30,11 @@ Choose **Preview evidence** to see what will leave the workspace. For the intake
 
 Check each observation against its own citation. An opening describes an employer’s requirements. A profile records background information, and the approved interview text records what the speaker said. A candidate’s application confirms that they applied. Details from the brief can guide a question, but they cannot establish someone’s experience. A returned quote must occur in a supplied excerpt for the corresponding person or role. Matching text cannot establish the truth of a claim, identify an uncertain speaker or guarantee the model's interpretation. Treat missing evidence as an open question. Human recruiters own hiring decisions. The assistant cannot advance applications, issue offers, contact people or change records.
 
-When a question about an applicant includes an employer duty, **Role brief for this question** opens the separate source used for that wording. If you choose **Application record only**, the question asks what the application can confirm and which example the person could give. It includes no role excerpt or link.
+When comparing a profile or reviewed interview with a shared brief, the person's quotation keeps its own citation. The model can select a separate duty from the approved section. The app quotes the matching sentence, links **Role brief for this question** and asks whether the person has a comparable example. If the duty cannot be verified, the follow-up asks about the person's record without repeating the proposed duty. Choose **Application record only** to ask what the application confirms and which example the person could give. This excludes the brief and its link.
 
 ## Follow up on a citation
 
-Select **Follow up on A1** beside a cited answer to start a new local preview. The assistant copies the suggested question and the exact quote into editable fields. A follow-up on a candidate includes that excerpt and the role brief. A follow-up on the brief uses only the quoted passage. Other candidates’ evidence and earlier messages stay out of the request.
+Select **Follow up on A1** beside a cited answer to start a new local preview. The assistant copies the suggested question and the exact quote into editable fields. A follow-up on a candidate includes that excerpt and the selected role section if the original request shared it. A follow-up on the brief uses only the quoted passage. Other candidates’ evidence and earlier messages stay out of the request.
 
 You can rewrite the question and shorten the quotation to a continuous passage from the source. After editing, select **Preview evidence** again. Choose another provider or model at any time and confirm the new request. The interface clears the transcript sharing checkbox after each submission. The server rechecks the session, access, evidence, consent flags and selected provider and model on each request. An approval can be reused for an identical request in the same active session. If a source changes, remove the excerpt and review the current record before sending.
 
@@ -55,6 +55,12 @@ The server uses the [pi.dev inference SDK](https://github.com/earendil-works/pi/
 | [Qwen (self-hosted)](#self-hosted-qwen)                 | `QWEN_BASE_URL`    | `Qwen/Qwen4-35B-A3B` or the configured server alias |
 
 The menu indicates whether the server has a configuration. It does not contact the model until you confirm a request. The subscription, region, model access and spending limits depend on the provider account. Check the provider's terms, retention policy and your organization's permission before sending any material. All organization profiles in a single server process use the same provider configuration. Run separate installations for separate credentials or budgets.
+
+## Assistant request limits
+
+Each workspace can run two approved model requests at once and start up to 16 in a rolling minute across all users and providers. A duplicate of a request already in progress returns HTTP 409. A full workspace allowance returns HTTP 429 before contacting the provider. Wait for a request to finish or for the oldest start to leave the one-minute window. Local previews and authorizations remain available. Cancelled and failed calls still count because providers can charge for partial work.
+
+These are per-process limits. Each process tracks up to 128 recently active workspaces, retains active requests and expires idle entries after one minute. Counters reset when the process restarts. Set provider spending limits and use shared controls across multiple servers when needed. The application limits request starts and concurrency, while provider billing depends on the model and token usage.
 
 ## Self-hosted Qwen
 

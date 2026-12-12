@@ -1,13 +1,28 @@
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { importDocument } from "../lib/documents.mjs";
-import { connect, addUser, requireThat as check } from "../lib/store.mjs";
+import {
+  connect,
+  addUser,
+  prepareRestoredWorkspace,
+  requireThat as check,
+} from "../lib/store.mjs";
 import { grant } from "../lib/scope.mjs";
 import { seedDemo } from "../lib/fixture.mjs";
-const db = connect();
 const [cmd, ...args] = process.argv.slice(2);
+let db;
 try {
-  if (cmd === "demo") {
+  if (cmd !== "prepare-restore") db = connect();
+  if (cmd === "prepare-restore") {
+    check(
+      args.length === 1,
+      "Usage: npm run workspace -- prepare-restore WORKSPACE",
+    );
+    const count = prepareRestoredWorkspace(args[0]);
+    console.log(
+      `Integrity check passed for ${args[0]}. Removed ${count} saved sessions. Sign in again.`,
+    );
+  } else if (cmd === "demo") {
     seedDemo(db);
     console.log(
       "Fictional workspace ready. Sign in as lead, sales or audit with NorthPier-demo.",
@@ -37,9 +52,8 @@ try {
     console.log("Document available within its access scope.");
   } else if (cmd === "grant" || cmd === "revoke") {
     const [actor, kind, target, level] = args;
-    const table = { client: "clients", batch: "batches", opening: "openings" }[
-      kind
-    ];
+    const tables = { client: "clients", batch: "batches", opening: "openings" };
+    const table = Object.hasOwn(tables, kind) && tables[kind];
     check(
       table && db.prepare("SELECT 1 FROM " + table + " WHERE id=?").get(target),
       "Unknown scope.",
@@ -48,11 +62,11 @@ try {
     console.log("Access updated.");
   } else
     throw new Error(
-      "Usage: npm run workspace -- demo | user ID NAME [--admin] | grant ID TYPE TARGET label|read|manage | revoke ID TYPE TARGET | document client|opening ID TITLE FILE",
+      "Usage: npm run workspace -- demo | user ID NAME [--admin] | grant ID TYPE TARGET label|read|manage | revoke ID TYPE TARGET | document client|opening ID TITLE FILE | prepare-restore WORKSPACE",
     );
 } catch (e) {
   console.error(e.message);
   process.exitCode = 1;
 } finally {
-  db.close();
+  db?.close();
 }

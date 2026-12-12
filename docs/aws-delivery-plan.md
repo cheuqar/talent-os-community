@@ -2,6 +2,8 @@
 
 **Status on 12 December 2026.** Qwen4-35B-A3B FP8 on a private GPU is the measured self-hosted option. The Bedrock comparison and customer deployment described here are planned. The project will record each result before advertising support or publishing a launch button. [Current recruiting benchmark](benchmarks/recruiter-workflows.md)
 
+The public Bedrock Qwen catalogue reviewed on this date lists Qwen3 variants. The Qwen4-35B-A3B offer we found on AWS Marketplace runs on a SageMaker endpoint. Its published description does not identify the requested tuned Bedrock model. An existing customer-specific deployment would need its own identifier and region for a paired trial. [Bedrock Qwen model cards](https://docs.aws.amazon.com/bedrock/latest/userguide/model-cards-qwen.html) · [AWS Marketplace listing](https://aws.amazon.com/marketplace/pp/prodview-fm4xocohbyqde)
+
 ## Qualify the Bedrock model
 
 Identify the exact tuned Qwen4-35B-A3B by model ID or ARN, publisher, revision, region and serving mode. Account-specific custom deployments and imported models can have distinct names. A Marketplace listing for SageMaker is a different deployment and pricing contract. Check the target account's invocation rights and the eligible services for its credit separately. A catalogue entry, an AWS account balance and a successful invocation each establish different facts. Keep account identifiers, billing evidence and private model ARNs in the operator's workspace. [Bedrock model availability](https://docs.aws.amazon.com/bedrock/latest/userguide/models-region-compatibility.html) · [AWS credit details](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/useconsolidatedbilling-credits.html)

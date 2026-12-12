@@ -1,5 +1,6 @@
 import { errorText, requestLanguage } from "../../../lib/locale.mjs";
 import { cookies } from "next/headers";
+import { boundedBody } from "../../../lib/request-body.mjs";
 import { organizationSession } from "../../../lib/organizations.mjs";
 import { documentFile } from "../../../lib/documents.mjs";
 import {
@@ -116,36 +117,15 @@ export function POST(request) {
       "請選擇 PDF 履歷。",
       415,
     );
-    check(
-      Number(request.headers.get("content-length") || 0) <= maxCvBytes,
-      "履歷檔案上限為 10 MB。",
-      413,
-    );
     let filename;
     try {
       filename = decodeURIComponent(request.headers.get("x-file-name") || "");
     } catch {
       throw new Problem(422, "無效檔案名稱。");
     }
-    const reader = request.body?.getReader();
-    check(reader, "請選擇 PDF 履歷。", 422);
-    const chunks = [];
-    let size = 0;
-    try {
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        size += value.byteLength;
-        if (size > maxCvBytes) {
-          await reader.cancel();
-          throw new Problem(413, "履歷檔案上限為 10 MB。");
-        }
-        chunks.push(value);
-      }
-    } finally {
-      reader.releaseLock();
-    }
-    const bytes = Buffer.concat(chunks);
+    check(request.body, "請選擇 PDF 履歷。", 422);
+    const upload = boundedBody(request, maxCvBytes, "履歷檔案上限為 10 MB。");
+    const bytes = Buffer.from(await upload.arrayBuffer());
     // Logout, expiry or account changes during the upload apply to the write.
     const saved = db
       .transaction(() =>

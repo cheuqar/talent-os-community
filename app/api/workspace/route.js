@@ -4,6 +4,8 @@ import { talentDirectory, talentProfile } from "../../../lib/talent.mjs";
 import { documents } from "../../../lib/documents.mjs";
 import { organizationSession } from "../../../lib/organizations.mjs";
 import { cookies } from "next/headers";
+import { boundedBody } from "../../../lib/request-body.mjs";
+import { requestLimits, requestWorkspace } from "../../../lib/request-limits.mjs";
 import {
   actor,
   login,
@@ -122,22 +124,37 @@ export async function POST(request) {
       "請使用 JSON。",
       415,
     );
-    const body = await request.json();
+    // Bulk intake can contain several full job descriptions. A login carries
+    // only an account ID and password. Validate a session before granting the
+    // larger allowance to a request carrying a cookie.
+    const jar = await cookies();
+    const token = jar.get(cookie)?.value;
+    let signedIn;
+    if (token) {
+      try {
+        signedIn = actor(db, token);
+      } catch (error) {
+        if (!(error instanceof Problem) || error.status !== 401) throw error;
+      }
+    }
+    const body = await boundedBody(request, signedIn ? 8 * 1024 * 1024 : 16384).json();
     check(
       body && typeof body === "object" && !Array.isArray(body),
       "資料格式無效。",
       422,
     );
-    const jar = await cookies();
     if (body.action === "login") {
       check(
         typeof body.user === "string" &&
+          body.user.length <= 1024 &&
           typeof body.password === "string" &&
           body.password.length <= 1024,
         "帳戶或密碼不正確。",
         401,
       );
-      const token = login(db, body.user, body.password);
+      const token = requestLimits.signIn(requestWorkspace(db), body.user, () =>
+        login(db, body.user, body.password),
+      );
       jar.set(cookie, token, {
         httpOnly: true,
         sameSite: "strict",
@@ -147,8 +164,8 @@ export async function POST(request) {
       });
       return reply({ ok: true });
     }
-    const token = jar.get(cookie)?.value,
-      a = actor(db, token);
+    // Recheck after reading the body. A session may have expired or logged out.
+    const a = actor(db, token);
     if (body.action === "logout") {
       db.prepare("DELETE FROM sessions WHERE token=?").run(hash(token));
       jar.delete(cookie);
