@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { interviewPassages } from "../../lib/assistant-workflows.mjs";
 import {
   activeOrganization,
   ErrorOrLoading,
@@ -740,6 +741,13 @@ function Transcript({ initial, q, run }) {
   const started = useRef(false);
   const historical = row.selected !== row.version;
   const revision = row.versions.find((v) => v.version === row.selected);
+  const passage = useMemo(
+    () =>
+      !historical && revision?.reviewed
+        ? interviewPassages(row).find((p) => p.candidateLines > 0)
+        : null,
+    [row, historical, revision],
+  );
   const dirty = segments !== row.segments;
   const canEdit = row.canWrite && !historical;
   useWarnBeforeLeaving(dirty && !removed);
@@ -992,6 +1000,21 @@ function Transcript({ initial, q, run }) {
           )}
         </div>
         <div className="actions">
+          {passage && !editing && !busy && (
+            <Link
+              view="assistant"
+              params={{
+                workflow: "interview-debrief",
+                opening: row.opening,
+                person: row.person,
+                interview: row.id,
+                revision: row.selected,
+                part: passage.part,
+              }}
+            >
+              {t("面試回顧與跟進")}
+            </Link>
+          )}
           {row.versions.length > 1 && (
             <select
               aria-label={t("逐字稿版本")}

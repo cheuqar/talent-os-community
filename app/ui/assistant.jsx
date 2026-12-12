@@ -6,8 +6,15 @@ import {
   Field,
   Link,
   Note,
+  url,
 } from "./common";
 import { t, language } from "./i18n.js";
+import {
+  evidenceKinds,
+  isInterviewWorkflow,
+  isOperationalWorkflow,
+  workflows,
+} from "../../lib/assistant-workflows.mjs";
 import "../assistant.css";
 
 async function request(params, body, signal) {
@@ -50,14 +57,46 @@ function useLookup(params) {
 }
 
 function clock(seconds) {
+  const millis = Math.round(seconds * 1000);
+  const fraction = String(millis % 1000)
+    .padStart(3, "0")
+    .replace(/0+$/, "");
   return (
-    Math.floor(seconds / 60) +
+    Math.floor(millis / 60000) +
     ":" +
-    String(Math.floor(seconds % 60)).padStart(2, "0")
+    String(Math.floor(millis / 1000) % 60).padStart(2, "0") +
+    (fraction ? "." + fraction : "")
   );
 }
 
-function Person({ alias, opening, people, exclude, value, onChange }) {
+function usePassages(opening, people, value, guided) {
+  const person = people?.find((p) => p.id === value.id);
+  const records = useLookup(
+    person?.applied ? { opening, person: person.id } : null,
+  );
+  const interviews = records.data?.interviews;
+  const selected = interviews?.find(
+    (p) =>
+      p.id === value.interview?.id &&
+      p.version === value.interview.version &&
+      p.part === value.interview.part &&
+      (!guided || p.candidateLines),
+  );
+  return { person, records, interviews, selected };
+}
+
+function Person({
+  alias,
+  opening,
+  people,
+  exclude,
+  value,
+  onChange,
+  workflow,
+  passages,
+}) {
+  const guided = isInterviewWorkflow(workflow);
+  const debrief = workflow === "interview-debrief";
   const names = new Set();
   const duplicates = new Set();
   for (const p of people) {
@@ -65,23 +104,26 @@ function Person({ alias, opening, people, exclude, value, onChange }) {
     if (names.has(key)) duplicates.add(key);
     names.add(key);
   }
-  const person = people.find((p) => p.id === value.id);
-  const records = useLookup(
-    person?.applied ? { opening, person: person.id } : null,
-  );
-  const interviews = records.data?.interviews;
+  const { person, records, interviews, selected } = passages;
   return (
     <div className="assist-person">
       <Field label={t("候選人 {alias}", { alias })}>
         <select
+          required={guided}
           value={value.id}
           onChange={(e) => onChange({ id: e.target.value })}
         >
           <option value="">
-            {t(alias === "A" ? "只看職位要求" : "加入第二位作比較")}
+            {t(
+              guided
+                ? "選擇候選人"
+                : alias === "A"
+                  ? "只看職位要求"
+                  : "加入第二位作比較",
+            )}
           </option>
           {people
-            .filter((p) => p.id !== exclude)
+            .filter((p) => p.id !== exclude && (!debrief || p.applied))
             .map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -102,7 +144,8 @@ function Person({ alias, opening, people, exclude, value, onChange }) {
         ) : (
           <Field label={t("{alias} 的已覆核逐字稿", { alias })}>
             <select
-              value={value.interview ? JSON.stringify(value.interview) : ""}
+              required={debrief}
+              value={selected ? JSON.stringify(value.interview) : ""}
               onChange={(e) =>
                 onChange({
                   id: person.id,
@@ -110,24 +153,62 @@ function Person({ alias, opening, people, exclude, value, onChange }) {
                 })
               }
             >
-              <option value="">{t("不包括逐字稿")}</option>
-              {interviews.map(({ id, part, title, start, end }) => (
-                <option
-                  key={id + "-" + part}
-                  value={JSON.stringify({ id, part })}
-                >
-                  {title || t("面談")} · {clock(start)}–{clock(end)} ·{" "}
-                  {t("第 {part} 節", { part: part + 1 })}
-                </option>
-              ))}
+              <option value="">
+                {t(debrief ? "選擇一節逐字稿" : "不包括逐字稿")}
+              </option>
+              {interviews.map(
+                ({ id, part, version, title, start, end, candidateLines }) => (
+                  <option
+                    key={id + "-" + part}
+                    value={JSON.stringify({ id, part, version })}
+                    disabled={guided && !candidateLines}
+                  >
+                    {title || t("面談")} · v{version} ·{" "}
+                    {t("第 {part} 節", { part: part + 1 })}
+                    {" · "}
+                    {clock(start)}–{clock(end)}
+                    {guided &&
+                      " · " + t("候選人摘錄 {n} 段", { n: candidateLines })}
+                  </option>
+                ),
+              )}
             </select>
           </Field>
         ))}
+      {selected && guided && (
+        <small>
+          {clock(selected.start)}–{clock(selected.end)} ·{" "}
+          {t("候選人摘錄 {n} 段", { n: selected.candidateLines })}
+        </small>
+      )}
+      {interviews && value.interview && !selected && (
+        <>
+          <Note error>{t("逐字稿版本已變更，請重新選擇已覆核的段落。")}</Note>
+          <button
+            type="button"
+            className="plain"
+            onClick={() => onChange({ id: person.id })}
+          >
+            {t("清除舊段落")}
+          </button>
+        </>
+      )}
+      {guided && person?.applied && (
+        <>
+          {interviews?.length > 0 &&
+            !interviews.some((i) => i.candidateLines) && (
+              <small>{t("請先在逐字稿確認候選人的發言者身分。")}</small>
+            )}
+          <Link view="interviews" params={{ opening, person: person.id }}>
+            {t("查看面試及覆核逐字稿")}
+          </Link>
+        </>
+      )}
     </div>
   );
 }
 
-function Source({ source }) {
+function Source({ source, onSection, onTurn, busy }) {
   const { id, label, text, link, shortened, kind } = source;
   return (
     <div id={"assist-" + id} className="assist-source" tabIndex={-1}>
@@ -138,21 +219,89 @@ function Source({ source }) {
           {label} ↗
         </Link>
       </div>
-      {source.localOnly && (
-        <small className="assist-local-only">
-          {t("只限本機查閱 · 未確認為候選人發言")}
-        </small>
+      {kind === "interview" && source.partial && (
+        <small>{t("發言節錄，時間連結指向這段發言的開頭。")}</small>
       )}
-      <p>{text}</p>
+      {source.omitted ? (
+        <small className="assist-local-only">
+          {t("只限本機查閱 · 已從本次要求移除")}
+        </small>
+      ) : (
+        source.localOnly && (
+          <small className="assist-local-only">
+            {t("只限本機查閱 · 未確認為候選人發言")}
+          </small>
+        )
+      )}
       {shortened && (
-        <small>{t("只包括首 8,000 字，請開啟原文查閱餘下內容。")}</small>
+        <div className="assist-sections">
+          <small>
+            {t("只分享已選段落 · 第 {part} 段，共 {total} 段", {
+              part: source.section + 1,
+              total: source.sectionCount,
+            })}
+          </small>
+          <div>
+            <button
+              type="button"
+              className="light"
+              disabled={busy || source.section === 0}
+              onClick={() => onSection(id, source.section - 1)}
+            >
+              {t("上一段資料")}
+            </button>
+            <button
+              type="button"
+              className="light"
+              disabled={busy || source.section === source.sectionCount - 1}
+              onClick={() => onSection(id, source.section + 1)}
+            >
+              {t("下一段資料")}
+            </button>
+          </div>
+        </div>
+      )}
+      {shortened ? (
+        <div
+          className="assist-excerpt"
+          tabIndex={0}
+          role="region"
+          aria-label={label}
+        >
+          <p>{text}</p>
+        </div>
+      ) : (
+        <p>{text}</p>
+      )}
+      {kind === "interview" && onTurn && (
+        <label className="assist-include">
+          <input
+            id={"assist-include-" + id}
+            type="checkbox"
+            checked={!source.omitted}
+            disabled={busy}
+            onChange={(event) => onTurn(id, event.target.checked)}
+          />
+          {t("本次包括 {id}", { id })}
+        </label>
+      )}
+      {source.conversationCue && (
+        <p className="assist-cue">
+          <strong>{t("本機通話提示")}</strong> · {source.conversationCue}
+        </p>
       )}
     </div>
   );
 }
 
-function Evidence({ preview, answered }) {
+function Evidence({ preview, answered, onSection, onTurn, busy }) {
   const { sources, subjects, question, focus } = preview;
+  const candidateTurns = sources.filter((s) => s.kind === "interview");
+  const choosing =
+    isInterviewWorkflow(preview.workflow) &&
+    !focus &&
+    !answered &&
+    candidateTurns.length > 0;
   return (
     <>
       <h2 tabIndex={-1} id={answered ? undefined : "assist-output"}>
@@ -160,11 +309,54 @@ function Evidence({ preview, answered }) {
       </h2>
       {!answered && (
         <>
+          {preview.evidenceKind && (
+            <small>{t(evidenceKinds[preview.evidenceKind])}</small>
+          )}
           {focus && <strong>{t("追問 {id}", { id: focus })}</strong>}
           <p className="assist-question">{question}</p>
         </>
       )}
-      <Source source={sources[0]} />
+      {preview.roleOnly && (
+        <Note>
+          {t(
+            "這位候選人暫時沒有可引用的工作背景或所選發言，本次只根據職位要求擬題。",
+          )}
+        </Note>
+      )}
+      {choosing && (
+        <p role="status" className="assist-selection">
+          {preview.noCandidateTurns
+            ? t("未有選取候選人發言，所有資料只供本機查閱。")
+            : t(
+                "已選 {count} 段候選人發言，共 {total} 段。取消勾選即可將該段保留在本機。",
+                {
+                  count: candidateTurns.filter((s) => !s.omitted).length,
+                  total: candidateTurns.length,
+                },
+              )}
+        </p>
+      )}
+      {preview.localClarification && (
+        <div className="assist-question">
+          <strong>{t("本機澄清問題")}</strong>
+          <p>{preview.localClarification}</p>
+          <small>
+            {t(
+              "這一節只有簡短回應，暫時沒有可核對的工作細節。請選擇另一節，或直接向候選人查詢。",
+            )}
+          </small>
+        </div>
+      )}
+      {sources
+        .filter((s) => s.id.startsWith("J"))
+        .map((source) => (
+          <Source
+            key={source.id}
+            source={source}
+            onSection={onSection}
+            busy={busy}
+          />
+        ))}
       <div className="assist-pair">
         {subjects
           .filter((s) => s.id !== "J")
@@ -176,7 +368,13 @@ function Evidence({ preview, answered }) {
               {sources
                 .filter((item) => item.id.startsWith(s.id))
                 .map((item) => (
-                  <Source source={item} key={item.id} />
+                  <Source
+                    source={item}
+                    key={item.id}
+                    onSection={onSection}
+                    onTurn={choosing ? onTurn : undefined}
+                    busy={busy}
+                  />
                 ))}
             </section>
           ))}
@@ -191,20 +389,124 @@ function providerLabel(provider) {
 
 // Keep only the evidence actually quoted in a completed turn. Links belong to
 // that turn, so an earlier A2 cannot point to a later preview's A2.
-function completedTurn(preview, result, selected) {
+function completedTurn(preview, result, selected, payload) {
+  const { opening, people, workflow, taskId, language, focus, sections } =
+    payload;
   return {
+    workflow,
+    token: preview.token,
+    // Recheck the original evidence before any explicit clipboard action.
+    // Never retain a provider approval, credentials or a raw typed question.
+    verify:
+      workflow !== "free"
+        ? {
+            action: "preview",
+            opening,
+            people,
+            workflow,
+            taskId,
+            language,
+            focus,
+            sections,
+            interviewTurns: payload.interviewTurns,
+            question: preview.question,
+          }
+        : null,
     provider: providerLabel(selected),
     model: result.model,
     question: preview.question,
     subjects: preview.subjects,
     rows: result.rows.map((row) => {
-      const { link, pin } = preview.sources.find((s) => s.id === row.source);
-      return { ...row, link, pin };
+      const { link, pin, kind, section, sectionCount, partial } =
+        preview.sources.find((s) => s.id === row.source);
+      return {
+        ...row,
+        link,
+        pin,
+        kind,
+        section,
+        sectionCount,
+        partial,
+        evidenceKind: preview.evidenceKind ?? "all",
+      };
     }),
   };
 }
 
-function Conversation({ turns, onFollow, onClear, busy, answered }) {
+function citation({ source, kind, link, section, sectionCount }) {
+  if (kind !== "interview")
+    return sectionCount
+      ? source + " · " + t("第 {number} 段", { number: section + 1 })
+      : source;
+  const { t: start, revision } = link.params;
+  return source + " · v" + revision + " · " + clock(start);
+}
+
+function notes(turn) {
+  const interview = isInterviewWorkflow(turn.workflow);
+  return [
+    t(workflows[turn.workflow]),
+    ...turn.rows.map((row) =>
+      [
+        "[" + citation(row) + "] " + row.quote,
+        (interview ? t("面試問題") : t("建議追問")) + " · " + row.question,
+        (interview ? t("聆聽重點") : t("通話提示")) + " · " + row.answer,
+        new URL(url(row.link.view, row.link.params), location.href).href,
+      ].join("\n"),
+    ),
+  ].join("\n\n");
+}
+
+function CopyNotes({ turn, busy, onExpired }) {
+  const [state, setState] = useState("");
+  const current = useRef(null);
+  useEffect(() => () => current.current?.abort(), []);
+  async function copy() {
+    if (current.current) return;
+    const controller = new AbortController();
+    current.current = controller;
+    setState("checking");
+    try {
+      const preview = await request("", turn.verify, controller.signal);
+      if (controller.signal.aborted) return;
+      if (preview.token !== turn.token || !preview.canSend) {
+        onExpired();
+        return;
+      }
+      await navigator.clipboard.writeText(notes(turn));
+      setState("copied");
+    } catch (e) {
+      if (controller.signal.aborted) return;
+      if ([401, 403, 404, 409, 422].includes(e.status)) onExpired();
+      else setState("failed");
+    } finally {
+      current.current = null;
+    }
+  }
+  return (
+    <div className="assist-copy">
+      <button
+        type="button"
+        className="light"
+        onClick={copy}
+        disabled={busy || state === "checking"}
+      >
+        {t(state === "checking" ? "正在核對…" : "複製筆記")}
+      </button>
+      <small role="status">
+        {t(
+          state === "copied"
+            ? "已複製筆記和原文連結，請妥善保管。"
+            : state === "failed"
+              ? "未能複製筆記，請檢查網絡和瀏覽器的剪貼簿權限。"
+              : "筆記包含引文及工作區連結，只供獲授權人士查閱。",
+        )}
+      </small>
+    </div>
+  );
+}
+
+function Conversation({ turns, onFollow, onClear, onExpired, busy, answered }) {
   return (
     <section className="assist-conversation" aria-label={t("本次對話")}>
       <div className="assist-heading">
@@ -230,6 +532,18 @@ function Conversation({ turns, onFollow, onClear, busy, answered }) {
             </span>
             <strong>{turn.question}</strong>
           </summary>
+          {turn.verify && (
+            <>
+              <p className="assist-explain">
+                {t(
+                  isInterviewWorkflow(turn.workflow)
+                    ? "模型從引文挑選重點及追問方向。問題和聆聽重點使用預設問法，請按原文調整。"
+                    : "通話提示根據工作區紀錄提供。模型建議的追問供你在通話前核對。",
+                )}
+              </p>
+              <CopyNotes turn={turn} busy={busy} onExpired={onExpired} />
+            </>
+          )}
           <div className="assist-pair">
             {turn.subjects.map((subject) => (
               <section key={subject.id}>
@@ -242,7 +556,12 @@ function Conversation({ turns, onFollow, onClear, busy, answered }) {
                   .filter((r) => r.subject === subject.id)
                   .map((row, j) => (
                     <div className="assist-answer" key={j}>
-                      <p>{row.answer}</p>
+                      {row.partial && <small>{t("依據已選摘錄")}</small>}
+                      {isOperationalWorkflow(turn.workflow) && (
+                        <strong>{t("通話提示")}</strong>
+                      )}
+                      {!isInterviewWorkflow(turn.workflow) &&
+                        row.answer !== row.quote && <p>{row.answer}</p>}
                       <blockquote>
                         <Link
                           {...row.link}
@@ -251,12 +570,23 @@ function Conversation({ turns, onFollow, onClear, busy, answered }) {
                           rel="noreferrer"
                           aria-label={t("開啟引用 {id}", { id: row.source })}
                         >
-                          {row.source} ↗
+                          {citation(row)} ↗
                         </Link>{" "}
                         {row.quote}
                       </blockquote>
-                      <strong>{t("建議追問")}</strong>
+                      <strong>
+                        {t(
+                          isInterviewWorkflow(turn.workflow)
+                            ? "面試問題"
+                            : "建議追問",
+                        )}
+                      </strong>
                       <p>{row.question}</p>
+                      {isInterviewWorkflow(turn.workflow) && (
+                        <p className="assist-cue">
+                          <strong>{t("聆聽重點")}</strong> · {row.answer}
+                        </p>
+                      )}
                       <button
                         type="button"
                         className="light"
@@ -270,7 +600,20 @@ function Conversation({ turns, onFollow, onClear, busy, answered }) {
               </section>
             ))}
           </div>
-          <small>{t("請按引用核對原文，並由招聘團隊作決定。")}</small>
+          {turn.workflow === "placement-check-in" ? (
+            <Link
+              view="followup"
+              params={{ id: turn.verify.opening, task: turn.verify.taskId }}
+            >
+              {t("返回這項跟進")}
+            </Link>
+          ) : turn.workflow === "client-intake" ? (
+            <Link view="opening" params={{ id: turn.verify.opening }}>
+              {t("返回職位")}
+            </Link>
+          ) : (
+            <small>{t("請按引用核對原文，並由招聘團隊作決定。")}</small>
+          )}
         </details>
       ))}
     </section>
@@ -284,16 +627,88 @@ const examples = [
   "請按同一項職位要求，並列兩人的相關經驗和仍待核實的資料。",
 ];
 
+const guidance = {
+  "client-intake": {
+    description:
+      "分開核對客戶的職位要求、團隊的招聘名額紀錄和下一步，準備與客戶確認細節。",
+    focus: "例如先釐清哪項工作最急切",
+    outcome:
+      "預覽會顯示本機通話提示。選擇模型後，可為每項資料草擬一條向客戶提出的問題。",
+  },
+  "placement-check-in": {
+    description: "只核對所選跟進事項和安置日期。這次通話不會使用履歷或逐字稿。",
+    focus: "例如確認還需要甚麼支援",
+    outcome:
+      "預覽本機通話提示，或請模型草擬追問。助理不會聯絡任何人或更改跟進狀態。",
+  },
+  "interview-prep": {
+    description:
+      "選擇一位候選人，分開核對職位要求及個人經驗。你也可以加入一節已覆核的逐字稿。",
+    focus: "例如核實個人分工或核對方法",
+    outcome:
+      "按引文準備情境題和經驗追問，每題附有聆聽重點。沒有候選人資料時只根據職位擬題。",
+  },
+  "interview-debrief": {
+    description:
+      "選擇一節已覆核的逐字稿。只使用已確認為候選人所說的話，不包括履歷、職位要求、面試官或身分未確認的發言。",
+    focus: "例如跟進候選人可以親自確認的結果",
+    outcome:
+      "按發言時間整理引文、跟進問題和聆聽重點。按引用可回到當時的逐字稿版本和錄音位置。",
+  },
+};
+
+function GuidedGuide({ workflow }) {
+  const guide = guidance[workflow];
+  return (
+    <div className="assist-guide">
+      <h2>{t(workflows[workflow])}</h2>
+      <p>{t(guide.description)}</p>
+      <h3>{t("準備通話筆記")}</h3>
+      <p>{t(guide.outcome)}</p>
+      <small>{t("請先預覽原文，確認分享權限後才使用模型。")}</small>
+    </div>
+  );
+}
+
 export default function Assistant({ q = {} }) {
   const menu = useLookup({});
+  const [workflow, setWorkflow] = useState(
+    Object.hasOwn(workflows, q.workflow) ? q.workflow : "free",
+  );
+  const operating = isOperationalWorkflow(workflow);
+  const guided = isInterviewWorkflow(workflow);
+  const checkIn = workflow === "placement-check-in";
+  const debrief = workflow === "interview-debrief";
   const [opening, setOpening] = useState(q.opening || "");
-  const scope = useLookup(opening ? { opening } : null);
-  const [a, setA] = useState({ id: q.person || "" });
+  const taskId = checkIn && opening === q.opening ? q.task : undefined;
+  const scope = useLookup(
+    opening ? { opening, ...(operating && { workflow }) } : null,
+  );
+  const [a, setA] = useState(() =>
+    operating
+      ? blank
+      : {
+          id: q.person || "",
+          ...(debrief &&
+            q.interview && {
+              interview: {
+                id: q.interview,
+                part: Number(q.part ?? 0),
+                version: Number(q.revision),
+              },
+            }),
+        },
+  );
   const [b, setB] = useState(blank);
+  const firstPassages = usePassages(opening, scope.data?.people, a, guided);
+  const secondPassages = usePassages(opening, scope.data?.people, b, false);
+  const [interviewTurns, setInterviewTurns] = useState();
   const [question, setQuestion] = useState("");
   const [provider, setProvider] = useState("");
   const [model, setModel] = useState("");
   const [preview, setPreview] = useState(null);
+  const [sections, setSections] = useState({});
+  const [evidenceKind, setEvidenceKind] = useState("all");
   const [turns, setTurns] = useState([]);
   const [focus, setFocus] = useState(null);
   const [answered, setAnswered] = useState(false);
@@ -326,6 +741,8 @@ export default function Assistant({ q = {} }) {
     clear();
     setTurns([]);
     setFocus(null);
+    setSections({});
+    setEvidenceKind("all");
     setQuestion(
       !turns.length && !focus && examples.some((text) => t(text) === question)
         ? question
@@ -333,11 +750,83 @@ export default function Assistant({ q = {} }) {
     );
   }
 
+  function switchTask(next) {
+    resetConversation();
+    setInterviewTurns(undefined);
+    setQuestion("");
+    setWorkflow(next);
+    setA(isOperationalWorkflow(next) ? blank : { id: a.id });
+    setB(blank);
+  }
+
+  function expired() {
+    current.current?.abort();
+    resetConversation();
+    setError(t("資料或查閱權限已變更，請重新預覽。"));
+  }
+
+  useEffect(() => {
+    const ids = [a.interview?.id, b.interview?.id].filter(Boolean);
+    if (!ids.length || typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel("talent-interviews");
+    channel.onmessage = (event) => {
+      if (ids.includes(event.data)) {
+        expired();
+        setInterviewTurns(undefined);
+        setA(blank);
+        setB(blank);
+      }
+    };
+    return () => channel.close();
+  }, [a.interview?.id, b.interview?.id]);
+
   function follow(row) {
     const next = { id: row.source, quote: row.quote, pin: row.pin };
     setQuestion(row.question);
     setFocus(next);
-    run("preview", { question: row.question, focus: next });
+    setEvidenceKind(row.evidenceKind);
+    run("preview", {
+      question: row.question,
+      focus: next,
+      evidenceKind: row.evidenceKind,
+    });
+  }
+
+  function chooseSection(id, section) {
+    const next = { ...sections, [id]: section };
+    setSections(next);
+    setFocus(null);
+    setTurns([]);
+    const prompt = guided && focus ? "" : question;
+    setQuestion(prompt);
+    run("preview", { question: prompt, focus: null, sections: next });
+  }
+
+  function chooseTurn(id, include) {
+    const selected = preview.sources
+      .filter(
+        (s) => s.kind === "interview" && (s.id === id ? include : !s.omitted),
+      )
+      .map((s) => s.id);
+    setInterviewTurns(selected);
+    // Reflect the checkbox immediately, but withhold confirmation until the
+    // server has rebuilt and pinned the new selection.
+    setPreview({
+      ...preview,
+      canSend: false,
+      noCandidateTurns: selected.length === 0,
+      sources: preview.sources.map((s) =>
+        s.id === id ? { ...s, omitted: !include, localOnly: !include } : s,
+      ),
+    });
+    setTurns([]);
+    setFocus(null);
+    run("preview", {
+      question,
+      focus: null,
+      interviewTurns: selected,
+      restoreTurn: id,
+    });
   }
 
   async function run(action, draft = { question, focus }) {
@@ -345,14 +834,19 @@ export default function Assistant({ q = {} }) {
     const controller = new AbortController();
     current.current = controller;
     setBusy(action);
-    clear(action === "ask");
+    clear(action === "ask" || !!draft.restoreTurn);
     try {
       const payload = {
         action,
+        workflow,
+        taskId,
         opening,
         people: [a, b].filter((p) => p.id),
         language: language(),
         question: draft.question,
+        sections: draft.sections ?? sections,
+        interviewTurns: draft.interviewTurns ?? interviewTurns,
+        evidenceKind: draft.evidenceKind ?? evidenceKind,
         ...(draft.focus && { focus: draft.focus }),
       };
       if (action === "ask") {
@@ -372,15 +866,22 @@ export default function Assistant({ q = {} }) {
       }
       const data = await request("", payload, controller.signal);
       if (action === "ask") {
-        const turn = completedTurn(preview, data, selected);
+        const turn = completedTurn(preview, data, selected, payload);
         setTurns((previous) => [...previous, turn]);
         setAnswered(true);
       } else setPreview(data);
       requestAnimationFrame(() =>
-        document.getElementById("assist-output")?.focus(),
+        document
+          .getElementById(
+            draft.restoreTurn
+              ? "assist-include-" + draft.restoreTurn
+              : "assist-output",
+          )
+          ?.focus(),
       );
     } catch (e) {
-      if (e.status === 401 || e.status === 403) resetConversation();
+      if (draft.restoreTurn) setPreview(null);
+      if ([401, 403, 404, 409].includes(e.status)) resetConversation();
       setError(
         e.name === "AbortError"
           ? t("已停止等候。已發出的要求仍可能產生費用。")
@@ -396,6 +897,13 @@ export default function Assistant({ q = {} }) {
   const { openings, providers } = menu.data;
   const selected = providers.find((p) => p.id === provider);
   const people = scope.data?.people || [];
+  const eligible = debrief ? people.filter((p) => p.applied) : people;
+  const canPreview =
+    scope.data &&
+    (!guided || eligible.some((p) => p.id === a.id)) &&
+    (!guided || !a.interview || !!firstPassages.selected) &&
+    (!debrief || !!a.interview) &&
+    (!checkIn || !!taskId);
   const count = a.id ? (b.id ? 2 : 1) : 0;
   const transcript = preview?.sources.some(
     (s) => s.kind === "interview" && !s.localOnly,
@@ -405,7 +913,13 @@ export default function Assistant({ q = {} }) {
     <div className="assistant">
       <h1>{t("招聘助理")}</h1>
       <p className="sub">
-        {t("核對職位要求和候選人的工作經驗，為下一次面談準備問題。")}
+        {t(
+          debrief
+            ? "按已覆核的候選人發言準備追問，並隨時回到錄音核對。"
+            : operating
+              ? "根據工作區紀錄準備通話，並核對需要跟進的細節。"
+              : "核對職位要求和候選人的工作經驗，為下一次面談準備問題。",
+        )}
       </p>
       {!openings.length ? (
         <Note>
@@ -421,13 +935,33 @@ export default function Assistant({ q = {} }) {
           >
             <fieldset disabled={!!busy}>
               <legend>{t("選擇資料")}</legend>
+              <Field label={t("助理工作")}>
+                <select
+                  value={workflow}
+                  onChange={(event) => switchTask(event.target.value)}
+                >
+                  {Object.entries(workflows).map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {t(label)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {checkIn && (
+                <div>
+                  {!taskId && <small>{t("請從待辦跟進選擇一項通話。")}</small>}
+                  <Link view="work">{t("選擇跟進事項")}</Link>
+                </div>
+              )}
               <Field label={t("職位")}>
                 <select
+                  disabled={checkIn}
                   required
                   value={opening}
                   onChange={(e) => {
                     resetConversation();
                     setOpening(e.target.value);
+                    setInterviewTurns(undefined);
                     setA(blank);
                     setB(blank);
                   }}
@@ -443,25 +977,35 @@ export default function Assistant({ q = {} }) {
               {opening && !scope.data ? (
                 <ErrorOrLoading result={scope} />
               ) : null}
-              {scope.data && !people.length && (
-                <small>{t("未有可選候選人。你仍可核對職位要求。")}</small>
+              {!operating && scope.data && !eligible.length && (
+                <small>
+                  {t(
+                    guided
+                      ? "這個職位暫時沒有可用的候選人。"
+                      : "未有可選候選人。你仍可核對職位要求。",
+                  )}
+                </small>
               )}
-              {!!people.length && (
+              {!operating && !!eligible.length && (
                 <>
                   <Person
                     alias="A"
+                    passages={firstPassages}
+                    workflow={workflow}
                     {...{ opening, people }}
                     value={a}
                     exclude={b.id}
                     onChange={(v) => {
                       resetConversation();
+                      setInterviewTurns(undefined);
                       setA(v);
                       if (!v.id) setB(blank);
                     }}
                   />
-                  {a.id && people.length > 1 && (
+                  {!guided && a.id && people.length > 1 && (
                     <Person
                       alias="B"
+                      passages={secondPassages}
                       {...{ opening, people }}
                       value={b}
                       exclude={a.id}
@@ -472,6 +1016,24 @@ export default function Assistant({ q = {} }) {
                     />
                   )}
                 </>
+              )}
+              {workflow === "free" && a.id && (
+                <Field label={t("資料來源範圍")}>
+                  <select
+                    value={evidenceKind}
+                    onChange={(event) => {
+                      const kind = event.target.value;
+                      resetConversation();
+                      setEvidenceKind(kind);
+                    }}
+                  >
+                    {Object.entries(evidenceKinds).map(([kind, label]) => (
+                      <option key={kind} value={kind}>
+                        {t(label)}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
               )}
               {focus && (
                 <div className="assist-focus">
@@ -489,7 +1051,9 @@ export default function Assistant({ q = {} }) {
                   </Field>
                   <small>
                     {t(
-                      "請保留原文的連續字句。追問只會用這段引文和相關職位要求。",
+                      workflow === "free"
+                        ? "請保留原文的連續字句。追問只會用這段引文和相關職位要求。"
+                        : "請保留原文的連續字句。這次追問只使用所選引文。",
                     )}
                   </small>
                   <button
@@ -498,6 +1062,7 @@ export default function Assistant({ q = {} }) {
                     onClick={() => {
                       clear();
                       setFocus(null);
+                      if (guided) setQuestion("");
                     }}
                   >
                     {t("移除引文")}
@@ -509,14 +1074,14 @@ export default function Assistant({ q = {} }) {
                   maxLength={800}
                   rows={4}
                   value={question}
-                  placeholder={t(examples[count])}
+                  placeholder={t(guidance[workflow]?.focus ?? examples[count])}
                   onChange={(e) => {
                     clear();
                     setQuestion(e.target.value);
                   }}
                 />
               </Field>
-              <button disabled={!scope.data}>
+              <button disabled={!canPreview}>
                 {t(busy === "preview" ? "資料讀取中…" : "預覽本機資料")}
               </button>
               <small>
@@ -604,9 +1169,18 @@ export default function Assistant({ q = {} }) {
           </form>
           <section className="assist-review" aria-label={t("核對資料")}>
             {preview && !answered && (
-              <Evidence preview={preview} answered={false} />
+              <Evidence
+                preview={preview}
+                answered={false}
+                onSection={chooseSection}
+                onTurn={chooseTurn}
+                busy={!!busy}
+              />
             )}
-            {!preview && !turns.length && (
+            {!preview && !turns.length && workflow !== "free" && (
+              <GuidedGuide workflow={workflow} />
+            )}
+            {!preview && !turns.length && workflow === "free" && (
               <div className="assist-guide">
                 <h2>{t("可以怎樣問？")}</h2>
                 <p>
@@ -621,6 +1195,12 @@ export default function Assistant({ q = {} }) {
                     key={text}
                     disabled={!!busy}
                     onClick={() => {
+                      if (index < 2) {
+                        switchTask(
+                          index === 0 ? "client-intake" : "interview-prep",
+                        );
+                        return;
+                      }
                       clear();
                       setQuestion(t(text));
                     }}
@@ -701,9 +1281,17 @@ export default function Assistant({ q = {} }) {
                 busy={!!busy}
                 onFollow={follow}
                 onClear={resetConversation}
+                onExpired={expired}
               />
             )}
-            {preview && answered && <Evidence preview={preview} answered />}
+            {preview && answered && (
+              <Evidence
+                preview={preview}
+                answered
+                onSection={chooseSection}
+                busy={!!busy}
+              />
+            )}
           </section>
         </div>
       )}

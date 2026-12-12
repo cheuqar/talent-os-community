@@ -107,8 +107,11 @@ export default function Opening({ id, initialTab }) {
         <Link view="interviews" params={{ opening: id }}>
           {uiText("面試紀錄")}
         </Link>
-        <Link view="assistant" params={{ opening: id }}>
-          {uiText("用招聘助理準備會面")}
+        <Link
+          view="assistant"
+          params={{ opening: id, workflow: "client-intake" }}
+        >
+          {uiText("準備客戶接單會議")}
         </Link>
       </div>
       <div className="brief">

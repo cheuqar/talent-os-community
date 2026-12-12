@@ -287,7 +287,7 @@ function completion(content, reported = model) {
   );
 }
 
-test("an exact one-character quote, wrong stock frequency, wrong return count and wrong language all fail the scoring checks", async (t) => {
+test("wrong-language replies are withheld before scoring, and inaccurate facts with short quotes fail the benchmark", async (t) => {
   configure(t, "http://127.0.0.1:8100/v1");
   const review = [];
   const report = await benchmark({
@@ -312,7 +312,9 @@ test("an exact one-character quote, wrong stock frequency, wrong return count an
         return {
           subject,
           source: source.id,
-          quote: source.text[0],
+          // Supply a meaningful but inadequate excerpt, so the frequency and
+          // count controls still reach the independent benchmark checks.
+          quote: source.text.match(/\p{Script=Han}{2,4}|[a-z]{5,10}/iu)[0],
           answer: answers[source.kind],
           question:
             source.kind === "application"
@@ -326,23 +328,24 @@ test("an exact one-character quote, wrong stock frequency, wrong return count an
     },
   });
   assert.equal(report.passed, false);
-  assert.equal(report.validated, 4);
+  assert.equal(report.validated, 2);
   assert.equal(report.successful, 0);
   assert.equal(report.citations, 0);
   assert.equal(report.p95Ms, null);
-  assert.equal(review.length, 4);
+  assert.equal(review.length, 2);
   const [opening, comparison, interview, gap] = report.cases.map(
-    (c) => c.samples[0].checks,
+    (c) => c.samples[0],
   );
-  assert.equal(opening.language, false);
-  assert.equal(comparison.language, true);
-  assert.equal(comparison.facts, false);
-  assert.equal(interview.facts, false);
-  assert.equal(gap.language, false);
-  // Script normalization preserves the negative language control above.
-  // A fully English follow-up still fails the zh-HK benchmark.
-  assert.match(review[3].rows[0].answer, /申請/);
-  assert.doesNotMatch(review[3].rows[0].answer, /申请/);
+  for (const failed of [opening, gap]) {
+    assert.equal(failed.error, "invalid-output");
+    assert.equal(failed.validated, false);
+    assert.equal(failed.checks, undefined);
+  }
+  for (const invalid of [comparison, interview]) {
+    assert.equal(invalid.checks.language, true);
+    assert.equal(invalid.checks.facts, false);
+    assert.equal(invalid.checks.citations, false);
+  }
   assert.ok(review.every((r) => !r.checks.citations));
   assert.doesNotMatch(JSON.stringify(report), /abc|eleven|核对|每週|申请/);
 });

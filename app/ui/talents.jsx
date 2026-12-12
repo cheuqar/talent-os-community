@@ -274,9 +274,13 @@ function Person({ id, query }) {
                     </Link>
                     <Link
                       view="assistant"
-                      params={{ opening: a.opening, person: p.id }}
+                      params={{
+                        opening: a.opening,
+                        person: p.id,
+                        workflow: "interview-prep",
+                      }}
                     >
-                      {t("準備會面")}
+                      {t("準備面試")}
                     </Link>
                   </div>
                 </li>

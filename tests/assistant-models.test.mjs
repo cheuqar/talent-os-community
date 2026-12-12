@@ -1,4 +1,5 @@
 import test from "node:test";
+import { stream } from "./assistant-fixture.mjs";
 import assert from "node:assert/strict";
 import { askModel, providerOptions } from "../lib/assistant-models.mjs";
 
@@ -11,6 +12,7 @@ const env = {
   QWEN_API_KEY: "fictional-qwen",
 };
 const preview = {
+  language: "zh-HK",
   question: "請分別整理兩位人選的工作經驗。",
   subjects: [
     { id: "A", name: "Sample Ada" },
@@ -44,7 +46,7 @@ const rows = [
     source: "A1",
     quote: "顧客服務",
     answer: "有前線服務經驗，帶隊分工有待核實。",
-    question: "可否舉例說明如何安排團隊分工？",
+    question: "你如何安排團隊分工？",
   },
   {
     subject: "B",
@@ -54,43 +56,6 @@ const rows = [
     question: "請描述上次盤點的實際分工？",
   },
 ];
-
-function stream(provider, text) {
-  const events =
-    provider === "openai"
-      ? [
-          {
-            type: "response.output_item.done",
-            output_index: 0,
-            item: {
-              id: "msg_01",
-              type: "message",
-              content: [{ type: "output_text", text }],
-            },
-          },
-          {
-            type: "response.completed",
-            response: { id: "resp_01", status: "completed", output: [] },
-          },
-        ]
-      : [
-          {
-            id: "chat_01",
-            choices: [
-              {
-                index: 0,
-                delta: { role: "assistant", content: text },
-                finish_reason: "stop",
-              },
-            ],
-          },
-        ];
-  return new Response(
-    events.map((event) => "data: " + JSON.stringify(event) + "\n\n").join("") +
-      "data: [DONE]\n\n",
-    { headers: { "Content-Type": "text/event-stream" } },
-  );
-}
 
 test("the SDK menu never exposes keys or confuses provider configuration with model entitlement", () => {
   const options = providerOptions(env);
@@ -196,6 +161,8 @@ test("invalid citations, fabricated quotes, decisions, and missing subjects are 
       { source: "A9" },
       { source: "B2", quote: "管理存貨" },
       { quote: "發明的履歷" },
+      { quote: preview.sources[1].text[0] },
+      { answer: "候選人自述有顧客服務經驗。" },
       { answer: "首選 A，建議聘用。" },
       { question: "是否應按年齡評分？" },
       { answer: "fictional-go" },
@@ -511,8 +478,24 @@ test("Hong Kong output normalizes only generated prose and preserves exact sourc
   assert.match(result.answer, /履歷記錄了使用 PostgreSQL 和 AWS 的經驗/);
   assert.equal(result.question, "過往參與了哪些流程優化工作？");
   assert.deepEqual(evidence, before);
-  const english = await attributedReply({ ...evidence, language: "en" }, row);
-  assert.deepEqual(english.rows, [row]);
+  const english = { ...evidence, language: "en" };
+  const englishRow = {
+    ...row,
+    answer: "The profile describes work using PostgreSQL and AWS.",
+    question: "Which processes did you work on?",
+  };
+  assert.deepEqual((await attributedReply(english, englishRow)).rows, [
+    englishRow,
+  ]);
+  for (const [preview, wrongLanguage] of [
+    [english, row],
+    [english, { ...englishRow, question: row.question }],
+    [english, { ...englishRow, answer: row.answer }],
+    [evidence, englishRow],
+  ])
+    await assert.rejects(attributedReply(preview, wrongLanguage), {
+      status: 502,
+    });
   await assert.rejects(
     attributedReply(evidence, { ...row, quote: "在項目中使用" }),
     { status: 502 },

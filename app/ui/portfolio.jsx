@@ -815,6 +815,20 @@ export function Followup({ q }) {
         {uiText(" 輪 ·")}
         {txt[t.placementStatus]}
       </p>
+      {!t.done && (
+        <p>
+          <Link
+            view="assistant"
+            params={{
+              opening: t.opening,
+              workflow: "placement-check-in",
+              task: t.id,
+            }}
+          >
+            {uiText("準備這次跟進")}
+          </Link>
+        </p>
+      )}
       {t.done ? (
         <Note>{uiText("已完成跟進。")}</Note>
       ) : (

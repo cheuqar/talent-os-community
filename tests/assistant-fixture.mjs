@@ -4,6 +4,44 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { strict as assert } from "node:assert";
 
+// In-process Pi protocol responses. No credentials or real transport.
+export function stream(provider, text) {
+  const events =
+    provider === "openai"
+      ? [
+          {
+            type: "response.output_item.done",
+            output_index: 0,
+            item: {
+              id: "msg_01",
+              type: "message",
+              content: [{ type: "output_text", text }],
+            },
+          },
+          {
+            type: "response.completed",
+            response: { id: "resp_01", status: "completed", output: [] },
+          },
+        ]
+      : [
+          {
+            id: "chat_01",
+            choices: [
+              {
+                index: 0,
+                delta: { role: "assistant", content: text },
+                finish_reason: "stop",
+              },
+            ],
+          },
+        ];
+  return new Response(
+    events.map((event) => "data: " + JSON.stringify(event) + "\n\n").join("") +
+      "data: [DONE]\n\n",
+    { headers: { "Content-Type": "text/event-stream" } },
+  );
+}
+
 function observation(source, zh) {
   if (source.kind === "profile")
     return source.id === "A1"
@@ -18,6 +56,73 @@ function observation(source, zh) {
   return zh
     ? "虛構紀錄未能核實全部職責。"
     : "Fictional evidence leaves the scope unclear.";
+}
+
+// The local provider fixture should return complete words even at the end of
+// a short example. Slicing through an English term is an invalid citation.
+function excerpt(text, limit = 90) {
+  if (text.length <= limit) return text;
+  const at = text.lastIndexOf(" ", limit);
+  return text.slice(0, at > 0 ? at : limit).trim();
+}
+
+function fixtureRows(body) {
+  const prompt = body.messages[0].content;
+  const zh = prompt.includes("Hong Kong Traditional Chinese");
+  const { subjects, sources } = JSON.parse(body.messages[1].content);
+  if (prompt.includes("one row per supplied source")) {
+    if (sources.every((s) => Array.isArray(s.questionOptions)))
+      return sources.map((s) => ({
+        subject: "J",
+        source: s.id,
+        probe: s.questionOptions[0],
+      }));
+    const questions = zh
+      ? [
+          "您希望先確認哪項安排？",
+          "您希望我們提供甚麼支援？",
+          "您想如何安排下一步？",
+        ]
+      : [
+          "What would you like to clarify first?",
+          "What support would help you?",
+          "How would you like to proceed?",
+        ];
+    return sources.map((source, i) => ({
+      subject: "J",
+      source: source.id,
+      part: 1,
+      ...(source.questionOptions
+        ? { probe: source.questionOptions[0] }
+        : { question: questions[i] }),
+    }));
+  }
+  if (prompt.includes('"topic"') && prompt.includes('"focus"')) {
+    return sources.slice(0, 3).map((source, i) => {
+      const quote = excerpt(source.text);
+      return {
+        subject: source.id[0],
+        source: source.id,
+        quote,
+        topic: excerpt(quote.split(/[\n\r?？!！。]/u)[0], 36).trim(),
+        focus: ["method", "ownership", "outcome"][i],
+      };
+    });
+  }
+  return subjects.map((subject) => {
+    const available = sources.filter((s) => s.id.startsWith(subject));
+    const source =
+      available.find((s) => s.kind === "interview") || available[0];
+    return {
+      subject,
+      source: source.id,
+      quote: excerpt(source.text),
+      answer: observation(source, zh),
+      question: zh
+        ? "請舉例說明實際分工？"
+        : "What responsibilities need checking?",
+    };
+  });
 }
 
 export async function assistantFixture() {
@@ -41,24 +146,7 @@ export async function assistantFixture() {
         body.messages.map((m) => m.role),
         ["system", "user"],
       );
-      const zh = body.messages[0].content.includes(
-        "Hong Kong Traditional Chinese",
-      );
-      const { subjects, sources } = JSON.parse(body.messages[1].content);
-      const rows = subjects.map((subject) => {
-        const available = sources.filter((s) => s.id.startsWith(subject));
-        const source =
-          available.find((s) => s.kind === "interview") || available[0];
-        return {
-          subject,
-          source: source.id,
-          quote: source.text.slice(0, 90),
-          answer: observation(source, zh),
-          question: zh
-            ? "請舉例說明實際分工？"
-            : "What responsibilities need checking?",
-        };
-      });
+      const rows = fixtureRows(body);
       calls++;
       const event = {
         id: "fictional",

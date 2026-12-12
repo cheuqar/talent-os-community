@@ -105,6 +105,10 @@
   align-items: baseline;
   font-size: 0.86rem;
 }
+.assist-source .assist-cite {
+  flex: none;
+  white-space: nowrap;
+}
 .assist-source p,
 .assist-answer p {
   margin: 8px 0 0;
@@ -228,4 +232,67 @@
   margin-top: 8px;
   color: var(--focus);
   font-weight: 600;
+}
+.assist-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.assist-copy small {
+  flex: 1 1 185px;
+}
+.assist-explain,
+.assist-cue {
+  color: var(--sub);
+  font-size: 0.91rem;
+}
+.assist-source .assist-cue,
+.assist-answer .assist-cue {
+  border-left: 3px solid var(--teal);
+  padding: 8px 12px;
+  background: var(--soft);
+}
+.assist-person a {
+  font-size: 0.85rem;
+}
+.assist-guide h3 {
+  margin: 22px 0 6px;
+}
+.assist-source > .assist-sections {
+  display: grid;
+  gap: .5rem;
+  margin-block: .75rem;
+}
+.assist-sections > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.assist-source > .assist-excerpt {
+  display: block;
+  overflow: auto;
+  max-block-size: 15rem;
+  padding: .35rem .75rem .75rem;
+  border-inline-start: 2px solid var(--line);
+  font-size: 1rem;
+}
+.assist-include {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  margin-top: 8px;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.assist-include input {
+  margin: 0;
+  accent-color: var(--teal);
+}
+.assist-selection {
+  color: var(--sub);
+  font-size: 0.92rem;
 }

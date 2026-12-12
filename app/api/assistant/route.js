@@ -39,7 +39,10 @@ async function scoped(request, read) {
   );
   try {
     const token = jar.get(cookie)?.value;
-    return db.transaction(() => read(db, actor(db, token), token))();
+    // A restored copy can contain the same session and source IDs. Bind
+    // approvals and source pins to the resolved organisation as well.
+    const binding = cookie === "talent_session" ? token : { cookie, token };
+    return db.transaction(() => read(db, actor(db, token), binding))();
   } finally {
     db.close();
   }
