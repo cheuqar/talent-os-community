@@ -384,6 +384,7 @@ function Evidence({ preview, answered, onSection, onTurn, busy }) {
 }
 
 function providerLabel(provider) {
+  if (provider.id === "bedrock") return provider.label + " · " + provider.region;
   return provider.id === "qwen" ? t("Qwen（自設伺服器）") : provider.label;
 }
 
@@ -885,6 +886,7 @@ export default function Assistant({ q = {} }) {
           token: preview.token,
           provider,
           model,
+          ...(provider === "bedrock" && { region: selected.region }),
           confirm: confirmed,
           interviewConsent,
         });
@@ -1193,6 +1195,13 @@ export default function Assistant({ q = {} }) {
                         "伺服器尚未設定有效的自託管 Qwen 服務。仍可使用本機資料。",
                       )
                     : t("此供應商尚未設定金鑰。你可繼續在本機核對資料。")}
+                </small>
+              ) : selected?.id === "bedrock" ? (
+                <small>
+                  {t(
+                    "資料會傳送至 Amazon Bedrock 的 {region} 地區。請先核對摘錄和分享權限。",
+                    { region: selected.region },
+                  )}
                 </small>
               ) : selected?.id === "qwen" ? (
                 <small>

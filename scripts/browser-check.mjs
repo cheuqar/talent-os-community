@@ -29,6 +29,8 @@ const isolatedEnvironment = {
   QWEN_BASE_URL: qwen.url,
   QWEN_MODEL: "",
   QWEN_API_KEY: "",
+  TALENT_BEDROCK_REGION: "",
+  TALENT_BEDROCK_MODEL_ID: "",
 };
 const server = spawn(
   process.execPath,

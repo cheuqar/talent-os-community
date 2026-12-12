@@ -26,6 +26,8 @@ function fictionalEnvironment(t) {
     QWEN_BASE_URL: "http://127.0.0.1:8000/v1",
     QWEN_MODEL: "Qwen/Qwen4-35B-A3B",
     QWEN_API_KEY: "fictional-qwen",
+    TALENT_BEDROCK_REGION: "ap-east-1",
+    TALENT_BEDROCK_MODEL_ID: "fixture.demo-v1:0",
   })) {
     const original = process.env[key];
     const put = (v) => {
@@ -53,6 +55,7 @@ function evidence(db, opening) {
 function checkBlocked(db, opening) {
   const menu = assistantOptions(db, "lead");
   assert.ok(menu.providers.every((p) => p.demoLocalOnly && !p.configured));
+  assert.doesNotMatch(JSON.stringify(menu.providers), /bedrock|fixture\.demo/i);
   assert.equal(assistantOptions(db, "lead", { opening }).canSend, false);
   const { preview, body } = evidence(db, opening);
   assert.equal(preview.demoLocalOnly, true);
@@ -72,6 +75,7 @@ function checkBlocked(db, opening) {
 function checkAllowed(db, opening) {
   const menu = assistantOptions(db, "lead");
   assert.ok(menu.providers.every((p) => !p.demoLocalOnly && p.configured));
+  assert.equal(menu.providers.at(-1).id, "bedrock");
   assert.equal(assistantOptions(db, "lead", { opening }).canSend, true);
   const { preview, body } = evidence(db, opening);
   const approved = { ...body, ...authorizeEvidence(db, "lead", body, session) };

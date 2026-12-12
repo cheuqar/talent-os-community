@@ -116,7 +116,16 @@ test("the English conversation follows a cited excerpt across providers with fre
         return route.fulfill({
           json: {
             ...menu,
-            providers: menu.providers.map((p) => ({ ...p, configured: true })),
+            providers: [
+              ...menu.providers.map((p) => ({ ...p, configured: true })),
+              {
+                id: "bedrock",
+                label: "Amazon Bedrock",
+                configured: true,
+                region: "ap-east-1",
+                models: ["fixture.test-model-v1:0"],
+              },
+            ],
           },
         });
       }
@@ -131,6 +140,11 @@ test("the English conversation follows a cited excerpt across providers with fre
       return route.fulfill({ response, json: preview });
     }
     if (body.action === "authorize") {
+      if (body.provider === "bedrock")
+        return route.fulfill({
+          status: 409,
+          json: { error: "Fixture region changed." },
+        });
       const response = await route.fetch();
       const data = await response.json();
       approvals.push(data.approval);
@@ -174,6 +188,7 @@ test("the English conversation follows a cited excerpt across providers with fre
     page.getByRole("heading", { name: "Recruiter assistant", exact: true }),
   ).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(select("Provider")).toHaveValue("");
   await expect(select("Candidate A")).toHaveValue(a.id);
   await select("Candidate B").selectOption(b.id);
   await select("Provider").selectOption("openai");
@@ -206,6 +221,17 @@ test("the English conversation follows a cited excerpt across providers with fre
   await expect(consent).not.toBeChecked();
   await expect(select("Model")).toHaveValue("Qwen/Qwen4-35B-A3B");
   await expect(page.getByText(/Send to Qwen \(self-hosted\)/)).toBeVisible();
+  await consent.check();
+  await select("Provider").selectOption("bedrock");
+  await expect(consent).not.toBeChecked();
+  await expect(select("Model")).toHaveValue("fixture.test-model-v1:0");
+  await expect(
+    page.getByText(/goes to Amazon Bedrock in ap-east-1/),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Send to Amazon Bedrock · ap-east-1/),
+  ).toBeVisible();
+  await expect(send).toBeDisabled();
   await consent.check();
   await select("Provider").selectOption("opencode-go");
   await expect(consent).not.toBeChecked();
@@ -254,6 +280,7 @@ test("the English conversation follows a cited excerpt across providers with fre
   expect(JSON.stringify(requests.at(-1))).not.toMatch(
     /Check both records|Fictional finding|Which tasks did you lead|history|messages/,
   );
+  expect(requests.at(-1)).not.toHaveProperty("region");
   await page.setViewportSize({ width: 375, height: 812 });
   expect(
     await page.evaluate(
@@ -265,6 +292,21 @@ test("the English conversation follows a cited excerpt across providers with fre
   await expect(excerpt).toHaveCount(0);
   await expect(input).toHaveValue("");
   await expect(send).toHaveCount(0);
+  await select("Provider").selectOption("bedrock");
+  await preview.click();
+  await consent.check();
+  await send.click();
+  await expect(page.getByText("Fixture region changed.")).toBeVisible();
+  expect(requests.at(-1)).toMatchObject({
+    action: "authorize",
+    provider: "bedrock",
+    region: "ap-east-1",
+    model: "fixture.test-model-v1:0",
+  });
+  expect(JSON.stringify(requests.at(-1))).not.toMatch(
+    /arn:|amazonaws|apiKey|credentials/,
+  );
+  expect(answers).toHaveLength(2);
 });
 
 test("a confirmed Qwen turn goes through the assistant API and Pi to the isolated vLLM fixture", async ({

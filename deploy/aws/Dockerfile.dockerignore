@@ -1,0 +1,14 @@
+# Allow only build inputs. Exclude local credentials, example files and workspace data.
+**
+!package.json
+!package-lock.json
+!LICENSE
+!next.config.mjs
+!app/**/*.js
+!app/**/*.jsx
+!app/**/*.mjs
+!app/**/*.css
+!lib/**/*.mjs
+!scripts/workspace.mjs
+!public/brand/*.png
+!deploy/aws/workspace.mjs
