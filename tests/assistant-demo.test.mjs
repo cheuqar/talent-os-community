@@ -85,7 +85,14 @@ function checkAllowed(db, opening) {
 test("CLI demo seed survives reopening under a different process without launcher flags", async (t) => {
   fictionalEnvironment(t);
   const cwd = mkdtempSync(join(tmpdir(), "assistant-seed-"));
-  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  let db;
+  t.after(() => {
+    try {
+      db?.close();
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
   const workspace = "ordinary-test-name";
   execFileSync(
     process.execPath,
@@ -95,8 +102,7 @@ test("CLI demo seed survives reopening under a different process without launche
     ],
     { cwd, env: { TALENT_WORKSPACE: workspace } },
   );
-  const db = connect(join(cwd, "data", workspace, "portfolio.sqlite"));
-  t.after(() => db.close());
+  db = connect(join(cwd, "data", workspace, "portfolio.sqlite"));
   const opening = db
     .prepare("SELECT id FROM openings WHERE ref='NPR-101'")
     .get().id;
