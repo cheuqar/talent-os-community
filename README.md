@@ -49,7 +49,7 @@ npm start
 
 The server reads `TALENT_WORKSPACE` to select its workspace. `npm run dev` starts the usual development server. Keep real records, provider credentials and database backups in private storage. The repository includes source code and the fictional North Pier example.
 
-For a customer-owned AWS installation, the project is evaluating Bedrock and a one-click CloudFormation deployment. The delivery plan lists the model comparison and security checks required before a launch button ships. [AWS hosting and model comparison](docs/aws-delivery-plan.md)
+To preview a customer-owned AWS installation, build a private CloudFormation launch link for your account. The stack runs the application on a CPU instance with encrypted SQLite storage. A regional Bedrock model and a separately hosted private Qwen endpoint are optional. Live AWS deployment and the standard Qwen4 Bedrock comparison are pending. [AWS deployment guide](docs/aws-deploy.md) · [Model comparison](docs/aws-delivery-plan.md)
 
 ## Contribute
 

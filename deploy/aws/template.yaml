@@ -1,0 +1,459 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Private Talent OS host. Creates one CPU instance and a retained encrypted data
+  volume. Use Session Manager to finish setup. Deploy a new stack for upgrades.
+
+Parameters:
+  ArtifactBucket:
+    Type: String
+    AllowedPattern: '[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]'
+    Description: Versioned private S3 bucket in this account and Region.
+  ArtifactKey:
+    Type: String
+    AllowedPattern: 'talent-os/releases/[a-f0-9]{64}/app\.tar'
+  ArtifactVersionId:
+    Type: String
+    AllowedPattern: '(?!null$)[a-zA-Z0-9._+=/-]{1,1024}'
+    Description: S3 version ID of the Linux amd64 application image archive.
+  ArtifactSha256:
+    Type: String
+    AllowedPattern: '[a-f0-9]{64}'
+    Description: SHA-256 of the exact archive.
+  ImageIdSha256:
+    Type: String
+    AllowedPattern: '[a-f0-9]{64}'
+    Description: Docker image ID without its sha256 prefix.
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  SubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: Private subnet with outbound HTTPS to SSM, S3, CloudFormation and Amazon Linux repos.
+  AvailabilityZone:
+    Type: AWS::EC2::AvailabilityZone::Name
+    Description: Must match the selected subnet.
+  InstanceType:
+    Type: String
+    AllowedValues: [t3.medium, t3.large, m6i.large, m7i.large]
+    Default: t3.medium
+  DataVolumeGiB:
+    Type: Number
+    MinValue: 1
+    MaxValue: 16384
+    Default: 30
+    Description: Use the original data volume size when restoring an encrypted snapshot.
+  RestoreSnapshotId:
+    Type: String
+    Default: ''
+    AllowedPattern: '(^$|snap-[a-f0-9]{17})'
+    Description: Optional encrypted Talent OS data snapshot from an offline backup.
+  PrivateGpuIpv4:
+    Type: String
+    Default: ''
+    AllowedPattern: '(^$|(?:10\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])|172\.(?:1[6-9]|2[0-9]|3[01])|192\.168)(?:\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){2})'
+    Description: Optional RFC1918 IPv4 host allowed outbound TCP 8000. Leave blank for HTTPS only.
+  BedrockModelArn:
+    Type: String
+    Default: ''
+    MaxLength: 2048
+    AllowedPattern: '(^$|arn:aws:bedrock:(?:af|ap|ca|eu|il|me|mx|sa|us)-[a-z]+-[1-9][0-9]?::foundation-model/(?!(?:us|eu|apac|global|au|jp|ca|in)\.)[a-z0-9][a-z0-9-]{0,62}(?:\.[a-z0-9][a-z0-9-]{0,62})+(?::[0-9]{1,5})?)'
+    Description: Optional already authorized regional foundation model in this Region. Leave blank for local or private Qwen setup.
+
+Rules:
+  SameVpc:
+    Assertions:
+      - Assert: !EachMemberIn [!ValueOfAll ["AWS::EC2::Subnet::Id", VpcId], !RefAll "AWS::EC2::VPC::Id"]
+        AssertDescription: Select a subnet in the specified VPC.
+
+Conditions:
+  Restoring: !Not [!Equals [!Ref RestoreSnapshotId, '']]
+  AllowGpuPort: !Not [!Equals [!Ref PrivateGpuIpv4, '']]
+  UseBedrock: !Not [!Equals [!Ref BedrockModelArn, '']]
+
+Resources:
+  StaffSession:
+    Type: AWS::SSM::Document
+    Properties:
+      DocumentType: Session
+      DocumentFormat: JSON
+      Content:
+        schemaVersion: '1.0'
+        description: Forward only to the Talent OS sign-in page on this host.
+        sessionType: Port
+        parameters:
+          localPortNumber:
+            type: String
+            default: '4387'
+            allowedPattern: '[1-9][0-9]{3,4}'
+        properties:
+          portNumber: '4387'
+          localPortNumber: '{{ localPortNumber }}'
+          type: LocalPortForwarding
+
+  AppNetwork:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: No inbound access. HTTPS and optional private Qwen on TCP 8000.
+      VpcId: !Ref VpcId
+      SecurityGroupEgress:
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0 }
+        - !If
+          - AllowGpuPort
+          - IpProtocol: tcp
+            FromPort: 8000
+            ToPort: 8000
+            CidrIp: !Sub '${PrivateGpuIpv4}/32'
+          - !Ref AWS::NoValue
+
+  AppRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: TalentHost
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: ConnectSessionManager
+                Effect: Allow
+                Action:
+                  - ssm:UpdateInstanceInformation
+                  - ssmmessages:CreateControlChannel
+                  - ssmmessages:CreateDataChannel
+                  - ssmmessages:OpenControlChannel
+                  - ssmmessages:OpenDataChannel
+                Resource: '*'
+              - Sid: ReadOneRelease
+                Effect: Allow
+                Action: s3:GetObjectVersion
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${ArtifactBucket}/${ArtifactKey}'
+                Condition:
+                  StringEquals:
+                    s3:ResourceAccount: !Ref AWS::AccountId
+                    s3:VersionId: !Ref ArtifactVersionId
+                  Bool:
+                    aws:SecureTransport: 'true'
+              - !If
+                - UseBedrock
+                - Sid: StreamOneRegionalModel
+                  Effect: Allow
+                  Action: bedrock:InvokeModelWithResponseStream
+                  Resource: !Ref BedrockModelArn
+                  Condition:
+                    StringEquals:
+                      aws:RequestedRegion: !Ref AWS::Region
+                - !Ref AWS::NoValue
+
+  AppProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref AppRole]
+
+  DataVolume:
+    Type: AWS::EC2::Volume
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AvailabilityZone: !Ref AvailabilityZone
+      VolumeType: gp3
+      Encrypted: true
+      Size: !Ref DataVolumeGiB
+      SnapshotId: !If [Restoring, !Ref RestoreSnapshotId, !Ref 'AWS::NoValue']
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName}-retained-data'
+
+  AppInstance:
+    Type: AWS::EC2::Instance
+    CreationPolicy:
+      ResourceSignal: { Count: 1, Timeout: PT30M }
+    Properties:
+      ImageId: '{{resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64}}'
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref AppProfile
+      MetadataOptions:
+        HttpEndpoint: enabled
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+        InstanceMetadataTags: disabled
+      NetworkInterfaces:
+        - DeviceIndex: '0'
+          AssociatePublicIpAddress: false
+          DeleteOnTermination: true
+          GroupSet: [!Ref AppNetwork]
+          SubnetId: !Ref SubnetId
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeType: gp3
+            VolumeSize: 24
+            Encrypted: true
+            DeleteOnTermination: true
+      # Inline attachment avoids the dependency cycle that would occur if a
+      # separate VolumeAttachment waited for the host's creation signal.
+      Volumes:
+        - Device: /dev/sdf
+          VolumeId: !Ref DataVolume
+      Tags:
+        - Key: Name
+          Value: !Ref AWS::StackName
+      UserData:
+        Fn::Base64:
+          Fn::Join:
+            - ''
+            - - !Sub
+                - |
+                  #!/bin/bash
+                  set -euo pipefail
+                  region='${AWS::Region}'
+                  stack='${AWS::StackId}'
+                  account='${AWS::AccountId}'
+                  bucket='${ArtifactBucket}'
+                  key='${ArtifactKey}'
+                  version64='${Version64}'
+                  archive_sha='${ArtifactSha256}'
+                  image='sha256:${ImageIdSha256}'
+                  volume='${DataVolume}'
+                  snapshot='${RestoreSnapshotId}'
+                  model='${BedrockModelArn}'
+                - Version64: { 'Fn::Base64': !Ref ArtifactVersionId }
+              - |
+                umask 077
+                probe=''
+                finish() {
+                  result=$?
+                  trap - EXIT
+                  if [[ -n "$probe" ]]; then docker stop --time 10 "$probe" >/dev/null || true; fi
+                  /opt/aws/bin/cfn-signal --exit-code "$result" --region "$region" --stack "$stack" --resource AppInstance
+                  exit "$result"
+                }
+                trap finish EXIT
+
+                # Preinstalled Amazon Linux helpers signal only this stack. Never enable xtrace.
+                [[ -z "$model" || "$model" == "arn:aws:bedrock:$region::foundation-model/"* ]] || exit 1
+                dnf -y install aws-cfn-bootstrap docker e2fsprogs
+                systemctl enable --now amazon-ssm-agent docker
+
+                # Download exactly one immutable object. Do not load an unverified archive.
+                version=$(printf '%s' "$version64" | base64 --decode)
+                archive=$(mktemp /var/tmp/talent-image.XXXXXX)
+                aws s3api get-object --region "$region" --bucket "$bucket" --key "$key" \
+                  --version-id="$version" --expected-bucket-owner "$account" "$archive" >/dev/null
+                printf '%s  %s\n' "$archive_sha" "$archive" | sha256sum --check --strict --status
+                docker image load --input "$archive" >/dev/null
+                rm "$archive"
+                identity=$(docker image inspect --format '{{.Os}}/{{.Architecture}} {{.Id}} {{.Config.User}}' "$image")
+                [[ "$identity" == "linux/amd64 $image 10001:10001" ]] || exit 1
+
+                # Exercise the actual web process without a network or customer disk.
+                probe=$(docker run --detach --rm --pull=never --network none --read-only --cap-drop ALL \
+                  --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,nodev \
+                  --tmpfs /app/data:rw,noexec,nosuid,nodev,uid=10001,gid=10001 "$image")
+                docker exec "$probe" node -e '
+                  const check = async () => {
+                    for (let i = 0; i < 60; i++) {
+                      const res = await fetch("http://127.0.0.1:4387/", {signal: AbortSignal.timeout(2000)}).catch(() => null);
+                      if (res?.ok) return;
+                      await new Promise(resolve => setTimeout(resolve, 1000));
+                    }
+                    process.exit(1);
+                  };
+                  check();'
+                docker stop --time 10 "$probe" >/dev/null
+                probe=''
+
+                # Nitro enumeration order can change. Only the exact data volume may be touched.
+                serial=$(printf '%s' "$volume" | tr -d '-')
+                for _ in {1..120}; do
+                  disk=$(lsblk -dnpro NAME,SERIAL | awk -v id="$serial" '$2 == id {print $1}')
+                  if [[ -n "$disk" ]]; then break; fi
+                  sleep 1
+                done
+                [[ "$disk" =~ ^/dev/nvme[0-9]+n[0-9]+$ && -b "$disk" ]] || exit 1
+                devices=$(lsblk -rnpo NAME "$disk")
+                mounts=$(lsblk -dno MOUNTPOINTS "$disk")
+                [[ "$devices" == "$disk" && -z "$mounts" ]] || exit 1
+                if [[ -z "$snapshot" ]]; then
+                  signatures=$(wipefs --no-act --noheadings --output TYPE "$disk")
+                  [[ -z "$signatures" ]] || exit 1
+                  mkfs.ext4 -L talent-os-data "$disk"
+                fi
+                [[ $(blkid -p -s TYPE -o value "$disk") == ext4 ]] || exit 1
+                [[ $(blkid -p -s LABEL -o value "$disk") == talent-os-data ]] || exit 1
+                uuid=$(blkid -p -s UUID -o value "$disk")
+                [[ "$uuid" =~ ^[a-f0-9-]{36}$ ]] || exit 1
+
+                install -d -m 0700 /etc/talent-os /srv/talent-os
+                printf 'UUID=%s /srv/talent-os ext4 nofail,nodev,nosuid,noexec,x-systemd.device-timeout=2min 0 2\n' \
+                  "$uuid" >>/etc/fstab
+                systemctl daemon-reload
+                mount /srv/talent-os
+                [[ $(findmnt -n -M /srv/talent-os -t ext4 -o SOURCE) == "$disk" ]] || exit 1
+                chmod 0700 /srv/talent-os
+                if [[ -z "$snapshot" ]]; then
+                  install -d -m 0700 -o 10001 -g 10001 /srv/talent-os/data
+                  printf '%s\n' "$serial" >/etc/talent-os/initial-volume
+                  echo new >/etc/talent-os/state
+                else
+                  echo review >/etc/talent-os/state
+                fi
+                # A UserData-only CloudFormation update reboots an EBS host without rerunning
+                # cloud-init. Refuse to serve the old release under a changed configuration.
+                sha256sum </var/lib/cloud/instance/user-data.txt >/etc/talent-os/launch.sha256
+                printf '%s\n' "$serial" >/etc/talent-os/serial
+                printf '%s\n' "$uuid" >/etc/talent-os/uuid
+                printf '%s\n' "$image" >/etc/talent-os/image
+                install -m 0600 /dev/null /etc/talent-os/provider.env
+                if [[ -n "$model" ]]; then
+                  printf 'TALENT_BEDROCK_REGION=%s\nTALENT_BEDROCK_MODEL_ID=%s\n' "$region" "$model" \
+                    >/etc/talent-os/provider.env
+                fi
+
+                cat >/usr/local/sbin/talent-admin <<'ADMIN'
+                #!/bin/bash
+                set -euo pipefail
+                umask 077
+                config=/etc/talent-os
+                data=/srv/talent-os/data
+                image=$(cat "$config/image")
+                serial=$(cat "$config/serial")
+                uuid=$(cat "$config/uuid")
+
+                # Detect unsupported in-place changes to the image, provider or bootstrap.
+                imds=http://169.254.169.254/latest
+                token=$(curl -fsS --noproxy '*' --max-time 5 -X PUT "$imds/api/token" \
+                  -H 'X-aws-ec2-metadata-token-ttl-seconds: 30')
+                printf 'X-aws-ec2-metadata-token: %s\n' "$token" \
+                  | curl -fsS --noproxy '*' --max-time 5 --header @- "$imds/user-data" \
+                  | sha256sum --check --strict --status "$config/launch.sha256"
+                unset token
+
+                # Refuse a missing, swapped, unmounted or symlinked data directory on every run.
+                source_disk=$(findmnt -n -M /srv/talent-os -t ext4 -o SOURCE)
+                [[ -b "$source_disk" && ! -L "$data" && -d "$data" ]] || exit 1
+                [[ $(lsblk -dno SERIAL "$source_disk") == "$serial" ]] || exit 1
+                [[ $(blkid -p -s UUID -o value "$source_disk") == "$uuid" ]] || exit 1
+                [[ $(stat -c '%u:%g:%a' "$data") == 10001:10001:700 ]] || exit 1
+                [[ "$image" =~ ^sha256:[a-f0-9]{64}$ ]] || exit 1
+                run=(docker run --rm --pull=never --user 10001:10001 --read-only --log-driver none
+                  --security-opt no-new-privileges --cap-drop ALL --ulimit core=0:0
+                  --mount "type=bind,src=$data,dst=/app/data" --tmpfs "/tmp:rw,noexec,nodev,nosuid")
+                maintain() {
+                  "${run[@]}" --network none -i "$image" node deploy/aws/workspace.mjs "$@"
+                }
+                password() {
+                  [[ -t 0 ]] || { echo 'Use an interactive terminal.' >&2; exit 1; }
+                  IFS= read -rs -p 'New password (16-256 characters): ' secret
+                  echo
+                  IFS= read -rs -p 'Repeat password: ' confirm
+                  echo
+                  [[ "$secret" == "$confirm" ]] || { echo 'Passwords differ.' >&2; exit 1; }
+                  printf '%s' "$secret" | maintain "$@"
+                  unset secret confirm
+                }
+
+                authenticate() {
+                  local prompt=$1 secret
+                  shift
+                  [[ -t 0 ]] || exit 1
+                  IFS= read -rs -p "$prompt" secret
+                  echo
+                  printf '%s' "$secret" | maintain "$@"
+                  unset secret
+                }
+
+                if [[ "${1:-}" == serve ]]; then
+                  [[ $(cat "$config/state") == active ]] || exit 1
+                  [[ $(stat -c '%u:%g:%a' "$config/provider.env") == 0:0:600 ]] || exit 1
+                  while IFS= read -r setting || [[ -n "$setting" ]]; do
+                    case "$setting" in
+                      ''|\#*|QWEN_BASE_URL=*|QWEN_MODEL=*|QWEN_API_KEY=*|TALENT_BEDROCK_REGION=*|TALENT_BEDROCK_MODEL_ID=*) ;;
+                      *) exit 1 ;;
+                    esac
+                  done <"$config/provider.env"
+                  maintain check
+                  exec "${run[@]}" --network host --name talent-os --env-file "$config/provider.env" "$image"
+                fi
+
+                exec 9>/run/talent-admin.lock
+                flock -n 9
+                state=$(cat "$config/state")
+                case "$state:${1:-}" in
+                  new:)
+                    password initial ;;
+                  new:resume-initial|active:resume-initial)
+                    # Written on this host only for a freshly formatted volume.
+                    [[ $# == 1 && -f "$config/initial-volume" ]] || exit 1
+                    [[ $(<"$config/initial-volume") == "$serial" ]] || exit 1
+                    authenticate 'Existing manager password: ' resume-initial ;;
+                  review:prepare-restore)
+                    maintain prepare-restore
+                    exit 0 ;;
+                  review:reconcile)
+                    if [[ "${3:-}" == withdraw ]]; then
+                      authenticate 'Opening manager password: ' "$@"
+                    else
+                      maintain "$@" </dev/null
+                    fi
+                    exit 0 ;;
+                  review:approve-restore)
+                    maintain prepare-restore ;;
+                  active:user)
+                    password "$@"
+                    exit 0 ;;
+                  active:grant|active:revoke)
+                    exec "${run[@]}" --network none "$image" node scripts/workspace.mjs "$@" ;;
+                  *)
+                    echo 'Check setup state. New installations need a manager. Restores need review.' >&2
+                    exit 1 ;;
+                esac
+                maintain check
+                echo active >"$config/state.next"
+                mv "$config/state.next" "$config/state"
+                systemctl enable --now talent-os.service
+                ADMIN
+                chmod 0700 /usr/local/sbin/talent-admin
+
+                cat >/etc/systemd/system/talent-os.service <<'SERVICE'
+                [Unit]
+                Description=Talent OS private recruitment workspace
+                After=docker.service network-online.target
+                Requires=docker.service
+                RequiresMountsFor=/srv/talent-os
+                AssertPathIsMountPoint=/srv/talent-os
+
+                [Service]
+                Type=simple
+                ExecStart=/usr/local/sbin/talent-admin serve
+                ExecStop=-/usr/bin/docker stop --time 30 talent-os
+                TimeoutStopSec=50
+                Restart=on-failure
+                RestartSec=10
+                StandardOutput=null
+                StandardError=null
+
+                [Install]
+                WantedBy=multi-user.target
+                SERVICE
+                chmod 0644 /etc/systemd/system/talent-os.service
+                systemctl daemon-reload
+                if [[ -n "$snapshot" ]]; then
+                  /usr/local/sbin/talent-admin prepare-restore
+                fi
+                # Leave the service offline until the initial password or review is complete.
+
+Outputs:
+  InstanceId:
+    Value: !Ref AppInstance
+  DataVolumeId:
+    Description: Retained and billable until explicitly deleted.
+    Value: !Ref DataVolume
+  StaffSessionDocument:
+    Value: !Ref StaffSession
+  SetupCommand:
+    Description: Run as the operator in an SSM shell. Approve a restore only after access and consent review.
+    Value: !If [Restoring, 'sudo /usr/local/sbin/talent-admin approve-restore', 'sudo /usr/local/sbin/talent-admin']
