@@ -2,18 +2,37 @@
 
 ## Start an empty private workspace
 
-`TALENT_WORKSPACE` selects a local directory under `data/`. The default is `local`. Use the same setting for the account commands and the server. Use a different workspace name for an independent installation.
+`TALENT_WORKSPACE` selects a local directory under `data/`. The default is `local`. Use the same setting for account commands and the server. For a new installation, choose a fresh name such as `agency`. If the North Pier demo is running on the default port, stop it with Ctrl+C before starting your own server.
+
+Install Node.js 24.24.0 or a later 24.x release. From the project directory, install dependencies and build the production app.
+
+```sh
+npm ci
+npm run build
+```
+
+In a Bash or zsh terminal, run the following. The password prompt accepts input without echoing it.
 
 ```sh
 export TALENT_WORKSPACE=agency
+printf 'New manager password: '
 read -rs TALENT_PASSWORD
+printf '\n'
 export TALENT_PASSWORD
 npm run workspace -- user manager "Recruitment manager" --admin
 unset TALENT_PASSWORD
 npm start
 ```
 
-For PowerShell, set `$env:TALENT_WORKSPACE = "agency"` and read the password using `$env:TALENT_PASSWORD = Read-Host -MaskInput "Password"` in PowerShell 7, then run the user command and remove the variable with `Remove-Item Env:TALENT_PASSWORD`.
+In PowerShell 7.1 or newer, use the following commands after building the app.
+
+```powershell
+$env:TALENT_WORKSPACE = "agency"
+$env:TALENT_PASSWORD = Read-Host -MaskInput "New manager password"
+npm run workspace -- user manager "Recruitment manager" --admin
+Remove-Item Env:TALENT_PASSWORD
+npm start
+```
 
 Enter a password of at least 12 characters at the silent prompt. Sign in as the new manager, create a client, then add an opening directly or create a batch first. Use the same account command without `--admin` to create a consultant. The local administrator can grant or revoke access using the internal ID from the record URL.
 

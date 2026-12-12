@@ -50,10 +50,16 @@ jobs:
               const people = await fetch("http://127.0.0.1:4388/api/workspace?view=talents&q=Morgan", {headers:{cookie}});
               const record = (await people.json()).rows.find(p => p.name === "Morgan Lau");
               if (!people.ok || !record) process.exit(1);
+              const interviews = await fetch("http://127.0.0.1:4388/api/interviews", {headers:{cookie}});
+              if (!interviews.ok) process.exit(1);
+              const {rows} = await interviews.json();
+              if (rows.length !== 1 || rows[0].title !== "Opening shift handover" ||
+                  rows[0].person !== record.id || !rows[0].reviewedAt) process.exit(1);
+              const identity = JSON.stringify([record.id, rows[0].id]);
               const fs = await import("node:fs");
-              const path = (await import("node:path")).join(process.env.RUNNER_TEMP,"talent-smoke-person");
-              if (fs.existsSync(path) && fs.readFileSync(path,"utf8") !== record.id) process.exit(1);
-              fs.writeFileSync(path, record.id);
+              const path = (await import("node:path")).join(process.env.RUNNER_TEMP,"talent-demo-identity");
+              if (fs.existsSync(path) && fs.readFileSync(path,"utf8") !== identity) process.exit(1);
+              fs.writeFileSync(path, identity);
             '
             kill "$server"
             wait "$server" || true

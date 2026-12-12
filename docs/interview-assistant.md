@@ -2,6 +2,14 @@
 
 The [Recruiter assistant](assistant.md) can help a recruiter decide what to ask. It keeps a role requirement, a profile statement and a candidate’s own words separate. The recruiter checks the evidence and makes any hiring decision.
 
+## Try the North Pier recording
+
+In the [North Pier demo](../README.md#try-north-pier-retail), sign in as `lead`, open **Interviews** and choose **Opening shift handover**. Play Morgan Lau’s turn at **0:14**. Listen for who checked each cashier’s work and who signed the checklist.
+
+Select **Interview debrief and follow-up**, then **Preview evidence**. Under **A5**, follow the timestamp back to version 1 of the recording. The excerpt is available locally before a model is selected. Your own recordings can follow the same path once an opening manager reviews their transcripts.
+
+![Morgan Lau’s reviewed interview, with the two speakers identified and the answer about the supervisor’s sign-off selected at 0:14](media/interview-handover.png)
+
 ## Prepare for a meeting
 
 1. Open a candidate in **Talent directory**. Beside the relevant application, choose **Prepare for an interview**. You can also choose this task in the assistant and select one opening and one candidate.

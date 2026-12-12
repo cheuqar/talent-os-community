@@ -4,7 +4,7 @@ Talent OS stores recruitment records in a local SQLite workspace. CVs, recording
 
 ## Report a vulnerability
 
-Use the repository's private vulnerability reporting option when available. Otherwise open a GitHub issue titled **Private security contact requested** with contact details you control so a maintainer can arrange a private channel. Share the affected version, behavior, expected access boundary and impact privately. Use fictional records for reproduction. Keep production database files, recordings, personal details and provider keys out of issues and pull requests.
+On the repository’s **Security** tab, open **Advisories** and use **Report a vulnerability** when the option is available. If it is unavailable, open an issue titled **Private security contact requested** so a maintainer can arrange a private channel. Keep incident details out of that issue. Share the affected version or commit, behavior, expected access boundary and impact privately. Use fictional records for reproduction. Keep production database files, recordings, personal details and provider keys out of issues and pull requests. [Repository security page](https://github.com/cheuqar/talent-os-community/security)
 
 ## Trust boundaries
 
@@ -18,4 +18,4 @@ Use the repository's private vulnerability reporting option when available. Othe
 
 An independent AI-assisted code review on 12 December 2026 traced browser and operator input through subprocess launches, file handling, organization access, session restoration and model transports. The reviewer rechecked the fixes on application commit `9bae8ec` with Node.js 24.24.0. The release limits streamed request bodies, sign-ins, model requests and synchronous intake work. Each provider receives credentials scoped to its own endpoint. Each restored workspace needs a fresh login and an operator review of access and recording consent. [Restore procedure](docs/workspaces.md#prepare-a-restored-workspace) · [Assistant limits](docs/assistant.md#assistant-request-limits)
 
-This review covers a single-process installation on loopback. A customer-facing AWS release still needs deployment and teardown tests, IAM and network review, verified access to the selected model, and independent review of the deployed configuration. [AWS release acceptance](docs/aws-delivery-plan.md#release-acceptance)
+The local review covers a single-process installation on loopback. The AWS preview received a separate source review of the packaging, instance-role credentials and restoration paths at `154a75c`. A customer-facing AWS deployment still needs live launch and teardown tests, IAM and network review, verified access to the selected model and review of the deployed configuration. [AWS release acceptance](docs/aws-delivery-plan.md#release-acceptance)
