@@ -1,0 +1,37 @@
+{
+  "title": "Opening shift handover",
+  "segments": [
+    {
+      "start": 0,
+      "end": 4,
+      "speaker": "Ching Lam",
+      "speakerRole": "interviewer",
+      "voiceId": 1,
+      "text": "How did you train new cashiers on the opening shift?"
+    },
+    {
+      "start": 4,
+      "end": 11,
+      "speaker": "Morgan Lau",
+      "speakerRole": "candidate",
+      "voiceId": 2,
+      "text": "I trained two people before we opened. We used a spare register to practise refunds."
+    },
+    {
+      "start": 11,
+      "end": 14,
+      "speaker": "Ching Lam",
+      "speakerRole": "interviewer",
+      "voiceId": 1,
+      "text": "What did you leave for the next shift?"
+    },
+    {
+      "start": 14,
+      "end": 24,
+      "speaker": "Morgan Lau",
+      "speakerRole": "candidate",
+      "voiceId": 2,
+      "text": "I put both names on a checklist. The evening supervisor watched each cashier process a refund. Then she signed next to each name."
+    }
+  ]
+}

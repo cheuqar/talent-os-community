@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { connect } from "../lib/store.mjs";
-import { seedDemo } from "../lib/fixture.mjs";
+import { installDemoInterview, seedDemo } from "../lib/fixture.mjs";
 
 // Keep the one-command tour independent of any selected operator workspace.
 process.env.TALENT_WORKSPACE = "community-demo";
@@ -10,6 +10,7 @@ if (process.env.TALENT_DEMO_LOCAL_ONLY !== "1")
 const db = connect();
 try {
   if (!db.prepare("SELECT 1 FROM users LIMIT 1").get()) seedDemo(db);
+  else installDemoInterview(db);
 } finally {
   db.close();
 }

@@ -69,7 +69,7 @@ QWEN_BASE_URL=https://10.0.2.20/v1
 QWEN_MODEL=Qwen/Qwen4-35B-A3B
 ```
 
-The release image serves the recruitment application. Interview microphone capture, recording playback and transcript review are separate from LLM text inference. Installing the local ASR and speaker tools on a compatible machine is a separate step. [Interview audio setup](interviews.md)
+**Interview audio on AWS.** Staff can record through the loopback tunnel, upload and play recordings, and enter or review transcript turns. The reference image omits the Python speech worker and model files, so automatic transcription and speaker grouping are unavailable in this deployment. Bedrock and private Qwen endpoints supply text inference. To use automatic transcription today, run the local installation with the speech worker on the same machine as the Talent OS server. [Local interview audio setup](interviews.md#optional-local-speech-models)
 
 ## Backup, upgrade and restore
 

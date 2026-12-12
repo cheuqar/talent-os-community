@@ -32,13 +32,13 @@ Opening managers can use **Withdrawn recordings** to identify the record by its 
 
 ## Optional local speech models
 
-Recording, playback and **Manual transcript** work without speech models. To enable recognition, run the following from the project root as the account that runs Talent OS. Use Python 3.11 or 3.12 with venv and pip support.
+Recording, playback and **Manual transcript** work without speech models. The local installation runs recognition on the Talent OS server. Use Python 3.11 or 3.12 with venv and pip support. From the project root on that machine, run the installer as the account that runs Talent OS.
 
 ```sh
 python3.12 scripts/setup-interviews-asr.py
 ```
 
-The installer fetches Python wheels and approximately 1 GB of models, verifies model checksums and stores them under `~/.local/share/talent-os-community/asr`. Set `TALENT_ASR_HOME` to the same absolute directory for setup and serving if another location is preferred. Refresh the page after installation. Keep the model directory outside the repository.
+On Windows with the Python launcher, use `py -3.12 scripts/setup-interviews-asr.py`. The installer fetches Python packages and approximately 1 GB of models, verifies model checksums and stores them under `~/.local/share/talent-os-community/asr`. Set `TALENT_ASR_HOME` to the same absolute directory for setup and serving if another location is preferred. Refresh the page after installation. The AWS preview image provides playback and manual transcripts. It omits the recognition worker. [Model sources and licenses](../THIRD_PARTY_NOTICES.md)
 
 The worker runs [Qwen3-ASR-0.6B](https://huggingface.co/Qwen/Qwen3-ASR-0.6B) through [sherpa-onnx](https://k2-fsa.github.io/sherpa/onnx/c-api/html/offline_asr.html) with [speaker segmentation and clustering](https://k2-fsa.github.io/sherpa/onnx/speaker-diarization/index.html). Inference reads audio over a local pipe. No LM Studio server, provider credential or network connection is required during transcription. Audio and transcript versions stay in the organization's SQLite database. Protect [workspace backups](workspaces.md) accordingly.
 

@@ -31,6 +31,19 @@ const privateHeaders = {
 const reply = (data, status = 200) =>
   Response.json(data, { status, headers: privateHeaders });
 
+function interviewReply(db, request, data, status = 200) {
+  const display = contentLookup(db, requestLanguage(request));
+  for (const row of data.rows || [data]) {
+    row.title = display(row.title);
+    row.openingTitle = display(row.openingTitle);
+    row.createdBy = display(row.createdBy);
+    row.reviewer = display(row.reviewer);
+    for (const version of row.versions || []) version.author = display(version.author);
+  }
+  for (const opening of data.openings || []) opening.title = display(opening.title);
+  return reply({ ...data, asr: asrStatus() }, status);
+}
+
 async function withSession(request, run) {
   let db;
   try {
@@ -95,16 +108,7 @@ export function GET(request) {
       const data = q.id
         ? interview(db, a, q.id, q.revision)
         : interviews(db, a, q);
-      const display = contentLookup(db, requestLanguage(request), {
-        authoredOnly: true,
-      });
-      for (const row of data.rows || [data]) {
-        row.title = display(row.title);
-        row.openingTitle = display(row.openingTitle);
-      }
-      for (const opening of data.openings || [])
-        opening.title = display(opening.title);
-      return reply({ ...data, asr: asrStatus() });
+      return interviewReply(db, request, data);
     })(),
   );
 }
@@ -141,7 +145,7 @@ export function POST(request) {
         recordedAt: form.get("recordedAt"),
         bytes,
       });
-      return reply({ ...row, asr: asrStatus() }, row.duplicate ? 200 : 201);
+      return interviewReply(db, request, row, row.duplicate ? 200 : 201);
     }
     check(type === "application/json", "資料格式無效。", 415);
     const body = await boundedBody(request, 16 * 1024 * 1024, "逐字稿過大。").json();
@@ -151,7 +155,7 @@ export function POST(request) {
       return reply(withdrawInterview(db, current(), body));
     if (action === "restore") {
       const row = restoreInterview(db, current(), body);
-      return reply({ ...row, asr: asrStatus() });
+      return interviewReply(db, request, row);
     }
     if (action === "transcribe") {
       const audio = db.transaction(() =>
@@ -168,7 +172,7 @@ export function POST(request) {
         { id, version, segments },
         provider,
       );
-      return reply({ ...row, asr: asrStatus() });
+      return interviewReply(db, request, row);
     }
     check(action === "save" || action === "review", "不明操作。", 422);
     const row = saveTranscript(db, current(), {
@@ -177,6 +181,6 @@ export function POST(request) {
       segments: body.segments,
       reviewed: action === "review",
     });
-    return reply({ ...row, asr: asrStatus() });
+    return interviewReply(db, request, row);
   });
 }
