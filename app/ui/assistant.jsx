@@ -538,7 +538,7 @@ function Conversation({ turns, onFollow, onClear, onExpired, busy, answered }) {
                 {t(
                   isInterviewWorkflow(turn.workflow)
                     ? "模型從引文挑選重點及追問方向。問題和聆聽重點使用預設問法，請按原文調整。"
-                    : "通話提示根據工作區紀錄提供。模型建議的追問供你在通話前核對。",
+                    : "通話提示來自所選紀錄。通話前請核對引文，再選用合適的追問。",
                 )}
               </p>
               <CopyNotes turn={turn} busy={busy} onExpired={onExpired} />

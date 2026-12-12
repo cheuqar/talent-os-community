@@ -74,7 +74,7 @@ test("intake uses current capacity, pause status, revised action and agency due 
       ["J3", "mandate"],
     ],
   );
-  assert.match(sources[0].text, /depot handovers/);
+  assert.equal(sources[0].text, "Coordinate depot handovers.");
   assert.match(
     sources[1].text,
     /paused.*fixed target is 4 seats.*Available 2, on hold 1, awaiting start 1, started 0/i,
@@ -347,4 +347,87 @@ test("a single vacancy uses singular wording and the follow-up adds a first-mont
   ).rows[0];
   assert.match(result.question, /first month/u);
   assert.notEqual(result.question, result.answer);
+});
+
+test("a version comparison can cite two adjoining sentences only when the complete span is unambiguous", () => {
+  const current = "Operate the .NET 8.0 services.",
+    retired = "The old 6.0 deployment was retired.";
+  const question =
+    "For the migration from 6.0 to 8.0, which checks are still open?";
+  const run = (text, part, q = question) =>
+    operationalRows(
+      { rows: [{ subject: "J", source: "J1", part, question: q }] },
+      {
+        workflow: "client-intake",
+        language: "en",
+        sources: [{ id: "J1", kind: "opening", text }],
+      },
+    );
+  const adjacent = current + "  " + retired;
+  const reversed = run(
+    adjacent,
+    1,
+    "Why did we migrate from 8.0 to the current 6.0 version?",
+  ).rows[0];
+  assert.match(reversed.question, /if any, remains open/);
+  assert.doesNotMatch(reversed.question, /current 6.0/);
+  assert.equal(run("Support desk\n" + adjacent, 2).rows[0].quote, adjacent);
+  assert.equal(run(adjacent, 2).rows[0].quote, adjacent);
+  for (const [text, part, q] of [
+    [current + "\n" + retired, 1, question],
+    [retired + " " + current + " An archive also uses 6.0.", 2, question],
+    [current + " " + retired, 1, "Who should operate 6.0?"],
+    [current + " " + retired, 1, "What changed from 8.0 to 6.5?"],
+    [current + " Verify the controls. " + retired, 1, question],
+  ])
+    assert.equal(run(text, part, q), null);
+});
+
+test("a title-only client intake opens with the client’s scope to define", (t) => {
+  const { db, add } = workspace(t);
+  const preview = previewEvidence(
+    db,
+    "lead",
+    intake(add("fixed", 1, { title: "Duty coordinator", brief: "" })),
+  );
+  const source = preview.sources[0];
+  assert.equal(source.titleOnly, true);
+  const result = operationalRows(
+    {
+      rows: [
+        {
+          subject: "J",
+          source: "J1",
+          part: 1,
+          question: "When did your container service start?",
+        },
+      ],
+    },
+    { ...preview, workflow: "client-intake", sources: [source] },
+  ).rows[0];
+  assert.match(result.answer, /Only the job title/);
+  assert.match(result.question, /deliver first/);
+  assert.equal(result.quote, "Duty coordinator");
+});
+
+test("a role duty uses a neutral job noun while verb-form hiring decisions remain subject to the policy", () => {
+  const source = {
+    id: "J1",
+    kind: "opening",
+    text: "Reconcile late balances from three kiosks.",
+  };
+  const run = (question) =>
+    operationalRows(
+      { rows: [{ subject: "J", source: "J1", part: 1, question }] },
+      { workflow: "client-intake", language: "en", sources: [source] },
+    ).rows[0].question;
+  assert.equal(
+    run("Will the hire reconcile every kiosk?"),
+    "Will the person in this role reconcile every kiosk?",
+  );
+  assert.equal(
+    run("Should we hire the applicant?"),
+    "Should we hire the applicant?",
+  );
+  assert.equal(run("Should the hire be A or B?"), "Should the hire be A or B?");
 });

@@ -43,7 +43,8 @@ test("a recruiter opens a call sheet from a vacancy and a specific follow-up in 
   await page
     .getByRole("button", { name: "Preview evidence", exact: true })
     .click();
-  await expect(page.locator("#assist-J1")).toContainText("Store manager");
+  await expect(page.locator("#assist-J1")).toContainText("負責編更、訓練及開幕準備");
+  await expect(page.locator("#assist-J1")).not.toContainText("Store manager");
   await expect(page.locator("#assist-J2")).toContainText(
     "The fixed target is 2 seats",
   );
