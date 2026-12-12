@@ -37,6 +37,8 @@ The limits use the selected workspace, independent of client IP headers. One ser
 
 ## Large hiring plans
 
+A single intake request accepts up to 250 opening lines. Submit larger client requests in parts, retaining the original request and line identifiers when retrying.
+
 Each new seat has an individual identifier and a history. Creating these records takes synchronous work while SQLite holds a write transaction. A single operation can add up to 5,000 seats and one intake request can add up to 10,000 across all its lines. Preview applies the same limits. Existing seats and links to previous intake lines do not count towards these limits.
 
 For a target of 12,000 on one opening, create 5,000 seats, then increase the target to 10,000 and finally to 12,000. Existing large openings retain their full history and can be reduced or increased in steps. In a batch, successful lines stay committed. Use the original request and line references when resubmitting the remaining lines to avoid duplicate openings.
@@ -76,8 +78,6 @@ sqlite3 /private/backup/agency-snapshot.sqlite "PRAGMA integrity_check;"
 ```
 
 Expect `ok`. Copy the organization registry separately if you use profiles. Use local access controls and a retention policy appropriate to the records.
-
-A single intake request accepts up to 250 opening lines. Submit larger client requests in parts, retaining the original request and line identifiers when retrying.
 
 ## Prepare a restored workspace
 

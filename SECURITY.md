@@ -13,3 +13,9 @@ Use the repository's private vulnerability reporting option when available. Othe
 - Local transcription runs on the operator's machine after the optional worker and model files are installed. Playback, manual transcription and review are available independently.
 - External inference uses server-side provider credentials. Review the selected excerpts and sharing controls before sending them. Provider terms and retention policies apply to the data sent.
 - An operator with filesystem access can read the database and backups. Keep workspace directories private and use protected storage and backups for confidential records.
+
+## Reviewed installation
+
+An independent AI-assisted code review on 12 December 2026 traced browser and operator input through subprocess launches, file handling, organization access, session restoration and model transports. The reviewer rechecked the fixes on application commit `9bae8ec` with Node.js 24.24.0. The release limits streamed request bodies, sign-ins, model requests and synchronous intake work. Each provider receives credentials scoped to its own endpoint. Each restored workspace needs a fresh login and an operator review of access and recording consent. [Restore procedure](docs/workspaces.md#prepare-a-restored-workspace) · [Assistant limits](docs/assistant.md#assistant-request-limits)
+
+This review covers a single-process installation on loopback. A customer-facing AWS release still needs deployment and teardown tests, IAM and network review, verified access to the selected model, and independent review of the deployed configuration. [AWS release acceptance](docs/aws-delivery-plan.md#release-acceptance)
