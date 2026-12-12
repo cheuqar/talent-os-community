@@ -162,11 +162,94 @@
   margin: 0;
   white-space: pre-wrap;
 }
-.iv-lines .iv-voice-0 {
-  color: var(--teal);
+.iv-voice-0 {
+  --voice: var(--teal);
 }
-.iv-lines .iv-voice-1 {
-  color: #854b21;
+.iv-voice-1 {
+  --voice: #854b21;
+}
+.iv-voice-2 {
+  --voice: #534797;
+}
+.iv-voice-3 {
+  --voice: #9b354e;
+}
+.iv-voice-4 {
+  --voice: #255f90;
+}
+.iv-voice-5 {
+  --voice: #576220;
+}
+.iv-speaker {
+  color: var(--voice, var(--ink));
+  border-inline-start: 3px solid var(--voice, var(--line));
+  padding-inline-start: 10px;
+}
+.iv-voices {
+  margin-block: 18px;
+  border-block: 1px solid var(--line);
+  padding: 12px 0;
+}
+.iv-voices-heading,
+.iv-voice-samples,
+.iv-count {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.iv-voices-heading {
+  justify-content: space-between;
+}
+.iv-voices small {
+  font-weight: 400;
+}
+.iv-voice-samples {
+  margin-top: 8px;
+}
+.iv .iv-sample {
+  background: white;
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--voice, var(--line));
+  color: var(--voice, var(--ink));
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  text-align: left;
+  padding: 8px 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+.iv .iv-sample:hover {
+  background: var(--soft);
+}
+.iv-count {
+  color: var(--sub);
+  font-size: 0.88rem;
+}
+.iv-count input {
+  width: 92px;
+}
+.iv-voices > small {
+  margin-block: 8px 2px;
+}
+.iv-voice-form {
+  display: grid;
+  gap: 8px;
+  grid-template-columns:
+    minmax(0, 1.2fr) minmax(0, 1fr) minmax(130px, 0.75fr)
+    auto;
+  align-items: center;
+  margin-top: 10px;
+}
+.iv-voice-form :is(input, select) {
+  min-width: 0;
+  width: 100%;
+}
+.iv .iv-flag {
+  color: #8c4614;
 }
 .iv-lines .iv-original {
   font-size: 0.85rem;
@@ -195,6 +278,11 @@
   margin-right: 7px;
   font-size: 0.65rem;
 }
+.iv-time small {
+  margin: 5px 0 0 15px;
+  font-weight: 400;
+  font-size: 0.78rem;
+}
 .iv-edit {
   display: grid;
   grid-template-columns: minmax(120px, 22%) minmax(0, 1fr);
@@ -219,9 +307,7 @@
   font-weight: 400;
   margin-top: 3px;
 }
-.iv-bounds,
-.iv-rename form,
-.iv-rename label {
+.iv-bounds {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
@@ -237,19 +323,20 @@
   padding-block: 4px;
   font-size: 0.85rem;
 }
-.iv-rename {
-  margin: 0;
-  padding: 9px 13px;
-}
-.iv-rename form {
-  margin: 12px 0 0;
-}
 .iv-commit {
   padding: 14px 0;
   background: var(--paper);
   border-top: 1px solid var(--line);
 }
 @media (max-width: 900px) {
+  .iv-voice-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-top: 1px solid var(--line);
+    padding-top: 10px;
+  }
+  .iv-voice-form button {
+    font-size: 0.86rem;
+  }
   .iv-recorder .fields,
   .iv-player {
     grid-template-columns: minmax(0, 1fr);
@@ -282,6 +369,11 @@
   }
   .iv-recorder {
     padding: 16px 10px;
+  }
+}
+@media (max-width: 480px) {
+  .iv-voice-form {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 .iv-withdraw {

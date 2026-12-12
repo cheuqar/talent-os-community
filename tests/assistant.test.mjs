@@ -220,6 +220,27 @@ test("a session, source, question or grant change invalidates dispatch approval"
   );
 });
 
+test("an excerpt includes the full duration of a speaker who is interrupted", (t) => {
+  const { db, opening } = workspace(t);
+  const row = recording(db, opening, "a");
+  saveTranscript(db, "lead", {
+    id: row.id,
+    version: row.version,
+    reviewed: true,
+    segments: [
+      {
+        start: 0,
+        end: 10,
+        speaker: "Candidate",
+        text: "I reviewed the opening checklist.",
+      },
+      { start: 2, end: 3, speaker: "Interviewer", text: "Go on." },
+    ],
+  });
+  const { interviews } = assistantOptions(db, "lead", { opening, person: "a" });
+  assert.deepEqual(interviews.map(({ start, end }) => [start, end]), [[0, 10]]);
+});
+
 test("reviewed interview excerpts need explicit selection, current approval and separate consent", (t) => {
   const { db, opening, input } = workspace(t);
   const reviewed = recording(db, opening, "a");

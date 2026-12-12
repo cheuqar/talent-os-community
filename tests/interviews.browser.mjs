@@ -84,6 +84,9 @@ test("an authorized manager uploads a recording, reviews a timed note and reopen
   await expect(button("只儲存錄音")).toBeDisabled();
   await page.getByLabel("原錄音時間（香港時間）").fill("2026-04-10T14:35");
   await page.getByLabel("面談主題").fill("面談主題");
+  if (await page.getByLabel("預計發言人數").count()) {
+    await page.getByLabel("預計發言人數").fill("2");
+  }
   await consent.check();
   const uploaded = page.waitForResponse(
     (r) =>
@@ -125,6 +128,27 @@ test("an authorized manager uploads a recording, reviews a timed note and reopen
     ).status(),
   ).toBe(403);
   await button("編輯及覆核").click();
+  await page.locator(".iv-player audio").evaluate((a) => {
+    a.pause();
+    a.currentTime = 0.45;
+  });
+  await page
+    .getByLabel("第 1 段內容")
+    .evaluate((box) => box.setSelectionRange(2, 2));
+  await button("拆成兩段").click();
+  await expect(page.getByLabel("第 1 段內容")).toHaveValue("測試");
+  await expect(page.getByLabel("第 2 段內容")).toHaveValue("音訊");
+  await expect(page.getByLabel("第 2 段發言者", { exact: true })).toHaveValue(
+    "",
+  );
+  await button("取消編輯").click();
+  await button("為發言者命名").click();
+  await page.getByLabel("招聘顧問 的新名稱").fill("Robin");
+  await expect(page.locator(".iv-voice-form select")).toHaveValue("");
+  await button("套用至 1 段").click();
+  await expect(page.getByLabel("第 1 段發言者", { exact: true })).toHaveValue(
+    "Robin",
+  );
   await page.getByLabel("第 1 段內容").fill("新草稿");
   await button("儲存草稿").click();
   await expect(page.getByText("已儲存草稿。")).toBeVisible();
@@ -145,7 +169,9 @@ test("an authorized manager uploads a recording, reviews a timed note and reopen
   await expect(
     page.getByText("Previous version", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("Recruiter", { exact: true })).toBeVisible();
+  await expect(
+    page.locator(".iv-lines").getByText("Recruiter", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText("面談主題", { exact: true })).toBeVisible();
   await expect(page.getByText("測試音訊", { exact: true })).toBeVisible();
   await expect(button("Play segment 1 from 00:00")).toBeVisible();

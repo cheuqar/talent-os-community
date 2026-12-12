@@ -13,8 +13,12 @@ import {
 } from "./common";
 import { t } from "./i18n.js";
 import {
+  groupVoices,
+  nameVoice,
   speakerRoleAtReview,
   speakerRoles,
+  splitTurn,
+  voiceKey,
 } from "../../lib/interviews-speakers.mjs";
 import "../interviews.css";
 
@@ -138,8 +142,28 @@ function ApplicationFields({ openings, selection, disabled }) {
   );
 }
 
+function VoiceCount({ value, onChange, disabled }) {
+  return (
+    <label className="iv-count">
+      {t("預計發言人數")}
+      <input
+        type="number"
+        min="1"
+        max="100"
+        step="1"
+        inputMode="numeric"
+        placeholder={t("自動")}
+        value={value || ""}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </label>
+  );
+}
+
 function Recorder({ openings, asr, onSaved, onLock }) {
   const selection = useApplication(openings);
+  const [speakerCount, setSpeakerCount] = useState("");
   const { person, consent, setConsent } = selection;
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -244,7 +268,9 @@ function Recorder({ openings, asr, onSaved, onLock }) {
       setFile(null);
       onSaved(
         row,
-        event.nativeEvent.submitter?.value === "transcribe" && !row.duplicate,
+        event.nativeEvent.submitter?.value === "transcribe" && !row.duplicate
+          ? { speakerCount }
+          : null,
       );
     } catch (e) {
       setError(e.message + " " + t("錄音仍在此頁，可以重試。"));
@@ -354,6 +380,13 @@ function Recorder({ openings, asr, onSaved, onLock }) {
               aria-label={t("錄音預覽")}
               controls
             />
+            {asr.ready && (
+              <VoiceCount
+                value={speakerCount}
+                onChange={setSpeakerCount}
+                disabled={!!busy}
+              />
+            )}
             <button
               value="transcribe"
               disabled={!asr.ready || !person || !consent || !!busy}
@@ -370,6 +403,7 @@ function Recorder({ openings, asr, onSaved, onLock }) {
               onClick={() => {
                 setFile(null);
                 setStartedAt("");
+                setSpeakerCount("");
                 setConsent(false);
                 setError("");
               }}
@@ -691,6 +725,7 @@ function Recovery({ data, onSaved }) {
 }
 
 function Transcript({ initial, q, run }) {
+  const [speakerCount, setSpeakerCount] = useState(run?.speakerCount || "");
   const [row, setRow] = useState(initial);
   const [removed, setRemoved] = useState(false);
   const [segments, setSegments] = useState(initial.segments);
@@ -756,10 +791,14 @@ function Transcript({ initial, q, run }) {
     };
   }, [row.id, removed]);
   const labels = [...new Set(segments.map((s) => s.speaker).filter(Boolean))];
+  const voices = groupVoices(segments);
+  const flagged = segments.filter((s) => s.overlap || s.uncertain).length;
+  const colors = new Map(voices.map((g, i) => [g.key, i % 6]));
 
   function speakerName(value) {
     if (value === row.candidate) return value;
-    const number = /^發言者 (\d+)$/.exec(value)?.[1];
+    if (/^(speaker|unknown|發言者)$/i.test(value)) return t("未分組");
+    const number = /^(?:發言者|speaker)[ _-]*(\d+)$/i.exec(value)?.[1];
     if (number) return t("發言者 {n}", { n: number });
     return ["招聘顧問", "面試官", "候選人"].includes(value) ? t(value) : value;
   }
@@ -769,10 +808,23 @@ function Transcript({ initial, q, run }) {
     unidentified: t("身分未確認"),
   };
   const reviewRole = (s) =>
-    s.speakerRole ?? speakerRoleAtReview(s.speaker, row.candidate);
+    s.speakerRole ??
+    (s.overlap || s.uncertain
+      ? "unidentified"
+      : speakerRoleAtReview(s.speaker, row.candidate));
 
   async function submit(action) {
     if (busy) return;
+    if (
+      action === "transcribe" &&
+      speakerCount !== "" &&
+      (!Number.isInteger(+speakerCount) ||
+        +speakerCount < 1 ||
+        +speakerCount > 100)
+    ) {
+      setError(t("發言人數請選自動，或輸入 1 至 100 的整數。"));
+      return;
+    }
     setBusy(
       action === "transcribe"
         ? t("已儲存錄音，正在本機轉錄及區分發言者…")
@@ -787,6 +839,8 @@ function Transcript({ initial, q, run }) {
           action,
           id: row.id,
           version: row.version,
+          speakerCount:
+            action === "transcribe" ? Number(speakerCount) : undefined,
           segments:
             action === "transcribe"
               ? undefined
@@ -828,6 +882,35 @@ function Transcript({ initial, q, run }) {
   function change(index, patch) {
     setSegments(segments.map((s, i) => (i === index ? { ...s, ...patch } : s)));
     setMessage("");
+  }
+  function split(index, button) {
+    const box = button.closest(".iv-edit").querySelector("textarea");
+    const next = splitTurn(
+      segments,
+      index,
+      Number(player.current.currentTime.toFixed(3)),
+      box.selectionStart,
+    );
+    if (!next) {
+      setError(t("請先將播放時間停在換人處，再將文字游標放在兩段說話之間。"));
+      box.focus();
+      return;
+    }
+    player.current.pause();
+    setSegments(next);
+    setError("");
+    setMessage(t("已分成兩段。請核對時間，並為後一段填寫發言者。"));
+  }
+  function applyVoice(e, group) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const label = form.get("name").trim() || group.first.speaker;
+    setSegments(nameVoice(segments, group.key, label, form.get("role")));
+    e.currentTarget.reset();
+    setMessage(
+      t("已套用至 {n} 段。請儲存草稿或確認覆核。", { n: group.count }),
+    );
+    setError("");
   }
   function add() {
     const start = Number(player.current.currentTime.toFixed(3));
@@ -931,6 +1014,13 @@ function Transcript({ initial, q, run }) {
           )}
           {canEdit && !editing && (
             <>
+              {row.asr.ready && (
+                <VoiceCount
+                  value={speakerCount}
+                  onChange={setSpeakerCount}
+                  disabled={!!busy}
+                />
+              )}
               <button
                 className={segments.length ? "light" : ""}
                 disabled={!!busy || !row.asr.ready}
@@ -963,6 +1053,133 @@ function Transcript({ initial, q, run }) {
             : t("本機轉錄尚未安裝。錄音已儲存，可先人手記錄。")}
         </small>
       )}
+      {!!segments.length && (
+        <section className="iv-voices" aria-label={t("這次面談的發言者")}>
+          <div className="iv-voices-heading">
+            <strong>
+              {voices.length === 1
+                ? t("1 位發言者")
+                : t("{count} 位發言者", { count: voices.length })}{" "}
+              ·{" "}
+              {segments.length === 1
+                ? t("1 段")
+                : t("{n} 段", { n: segments.length })}
+            </strong>
+            {canEdit && !editing && !!voices.length && (
+              <button
+                type="button"
+                className="light"
+                disabled={!!busy}
+                onClick={() => setEditing(true)}
+              >
+                {t("為發言者命名")}
+              </button>
+            )}
+          </div>
+          {!editing && (
+            <div className="iv-voice-samples">
+              {voices.map((group) => (
+                <button
+                  key={group.key}
+                  type="button"
+                  className={"iv-sample iv-voice-" + colors.get(group.key)}
+                  aria-label={t("試聽 {name} 的第一段", {
+                    name: speakerName(group.first.speaker),
+                  })}
+                  onClick={() => play(group.first.start)}
+                >
+                  <span aria-hidden="true">▶</span>
+                  <span>{speakerName(group.first.speaker)}</span>
+                  <small>
+                    {clock(group.first.start)} ·{" "}
+                    {group.count === 1
+                      ? t("1 段")
+                      : t("{n} 段", { n: group.count })}
+                  </small>
+                </button>
+              ))}
+            </div>
+          )}
+          {voices.length < 2 && !editing && (
+            <small>
+              {canEdit
+                ? t(
+                    "如多人說話被合併，請輸入預計人數再轉錄，或在編輯時手動拆段。",
+                  )
+                : t("此版本沒有分開多位發言者。可請職位主管用原錄音重新轉錄。")}
+            </small>
+          )}
+          {!!flagged && (
+            <small className="iv-flag">
+              {t("有 {n} 段聲音重疊或難以區分。請逐段聆聽後才確認身分。", {
+                n: flagged,
+              })}
+            </small>
+          )}
+          {editing && (
+            <>
+              <small>
+                {t(
+                  "聆聽後輸入名稱及身分，只會套用至本次面談的相同聲線。每段仍可個別修改。",
+                )}{" "}
+                {t(
+                  "批次只會填寫尚未確認的身分。已核對或有標記的段落請逐段更改。",
+                )}
+              </small>
+              {voices.map((group) => (
+                <form
+                  key={group.key + ":" + group.first.speaker}
+                  className="iv-voice-form"
+                  onSubmit={(e) => applyVoice(e, group)}
+                >
+                  <button
+                    type="button"
+                    className={"iv-sample iv-voice-" + colors.get(group.key)}
+                    aria-label={t("試聽 {name} 的第一段", {
+                      name: speakerName(group.first.speaker),
+                    })}
+                    onClick={() => play(group.first.start)}
+                  >
+                    <span aria-hidden="true">▶</span>{" "}
+                    {speakerName(group.first.speaker)} ·{" "}
+                    {clock(group.first.start)}
+                  </button>
+                  <input
+                    name="name"
+                    list="iv-speakers"
+                    maxLength={100}
+                    disabled={!!busy}
+                    aria-label={t("{name} 的新名稱", {
+                      name: speakerName(group.first.speaker),
+                    })}
+                    placeholder={t("輸入新名稱")}
+                  />
+                  <select
+                    name="role"
+                    disabled={!!busy || !group.open}
+                    aria-label={t("{name} 的身分", {
+                      name: speakerName(group.first.speaker),
+                    })}
+                    defaultValue=""
+                  >
+                    <option value="">{t("保留各段身分")}</option>
+                    {speakerRoles.map((role) => (
+                      <option key={role} value={role}>
+                        {roleNames[role]}
+                      </option>
+                    ))}
+                  </select>
+                  <button className="light" disabled={!!busy}>
+                    {group.count === 1
+                      ? t("套用至 1 段")
+                      : t("套用至 {n} 段", { n: group.count })}
+                  </button>
+                </form>
+              ))}
+            </>
+          )}
+        </section>
+      )}
       {editing && (
         <>
           <div className="actions">
@@ -974,51 +1191,11 @@ function Transcript({ initial, q, run }) {
             >
               {t("在播放位置加一段")}
             </button>
-            {labels.length > 0 && (
-              <details className="iv-rename">
-                <summary>{t("整批更改發言者")}</summary>
-                {labels.map((name) => (
-                  <form
-                    key={name}
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const replacement = new FormData(e.currentTarget)
-                        .get("name")
-                        .trim();
-                      if (replacement)
-                        setSegments(
-                          segments.map((s) =>
-                            s.speaker === name
-                              ? {
-                                  ...s,
-                                  speaker: replacement,
-                                  speakerRole: undefined,
-                                }
-                              : s,
-                          ),
-                        );
-                    }}
-                  >
-                    <label>
-                      {speakerName(name)}
-                      <input
-                        aria-label={t("{name} 的新名稱", {
-                          name: speakerName(name),
-                        })}
-                        name="name"
-                        list="iv-speakers"
-                        maxLength={100}
-                        placeholder={t("輸入新名稱")}
-                        required
-                      />
-                    </label>
-                    <button className="light" disabled={!!busy}>
-                      {t("套用")}
-                    </button>
-                  </form>
-                ))}
-              </details>
-            )}
+            <small>
+              {t(
+                "如多人說話混在同一段，請暫停於換人處，把游標放在相應字句之間，然後按「拆成兩段」。",
+              )}
+            </small>
             <datalist id="iv-speakers">
               {[
                 ...new Set([
@@ -1039,6 +1216,7 @@ function Transcript({ initial, q, run }) {
         {segments.map((s, i) => (
           <li
             key={i}
+            className={"iv-turn iv-voice-" + colors.get(voiceKey(s))}
             aria-current={
               current >= s.start && current < s.end ? "true" : undefined
             }
@@ -1053,6 +1231,7 @@ function Transcript({ initial, q, run }) {
               onClick={() => play(s.start)}
             >
               {clock(s.start)}
+              <small>{clock(s.end)}</small>
             </button>
             {editing ? (
               <div className="iv-edit">
@@ -1067,7 +1246,9 @@ function Transcript({ initial, q, run }) {
                     onChange={(e) =>
                       change(i, {
                         speaker: e.target.value,
+                        voiceId: undefined,
                         speakerRole: undefined,
+                        roleLocked: undefined,
                       })
                     }
                   />
@@ -1075,7 +1256,12 @@ function Transcript({ initial, q, run }) {
                     aria-label={t("第 {n} 段發言者身分", { n: i + 1 })}
                     value={reviewRole(s)}
                     disabled={!!busy}
-                    onChange={(e) => change(i, { speakerRole: e.target.value })}
+                    onChange={(e) =>
+                      change(i, {
+                        speakerRole: e.target.value,
+                        roleLocked: true,
+                      })
+                    }
                   >
                     {speakerRoles.map((role) => (
                       <option key={role} value={role}>
@@ -1083,6 +1269,12 @@ function Transcript({ initial, q, run }) {
                       </option>
                     ))}
                   </select>
+                  {s.roleLocked && <small>{t("已個別確認")}</small>}
+                  {(s.overlap || s.uncertain) && (
+                    <small className="iv-flag">
+                      {s.overlap ? t("說話重疊") : t("聲線待確認")}
+                    </small>
+                  )}
                 </div>
                 <textarea
                   aria-label={t("第 {n} 段內容", { n: i + 1 })}
@@ -1120,6 +1312,14 @@ function Transcript({ initial, q, run }) {
                     />
                   </label>
                   <button
+                    type="button"
+                    className="light"
+                    disabled={!!busy}
+                    onClick={(e) => split(i, e.currentTarget)}
+                  >
+                    {t("拆成兩段")}
+                  </button>
+                  <button
                     className="plain"
                     disabled={!!busy}
                     onClick={() =>
@@ -1133,9 +1333,14 @@ function Transcript({ initial, q, run }) {
             ) : (
               <>
                 <strong
-                  className={"iv-speaker iv-voice-" + labels.indexOf(s.speaker)}
+                  className={"iv-speaker iv-voice-" + colors.get(voiceKey(s))}
                 >
                   <span>{speakerName(s.speaker) || t("待確認")}</span>
+                  {(s.overlap || s.uncertain) && (
+                    <small className="iv-flag">
+                      {s.overlap ? t("說話重疊") : t("聲線待確認")}
+                    </small>
+                  )}
                   {s.speakerRole &&
                     roleNames[s.speakerRole] !== speakerName(s.speaker) && (
                       <small>{roleNames[s.speakerRole]}</small>

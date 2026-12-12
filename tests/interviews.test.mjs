@@ -6,6 +6,11 @@ import { grant } from "../lib/scope.mjs";
 import { hash } from "../lib/store.mjs";
 import { asrStatus, transcribeAudio } from "../lib/interviews-asr.mjs";
 import {
+  groupVoices,
+  nameVoice,
+  splitTurn,
+} from "../lib/interviews-speakers.mjs";
+import {
   audioForTranscription,
   checkPlaybackAccess,
   checkTranscriptionAccess,
@@ -576,6 +581,177 @@ test("an active or pending recording cannot be displaced by correction", (t) => 
   withdraw(two);
   assert.throws(() => restoreInterview(db, "lead", change), { status: 409 });
   assert.equal(withdrawnInterviews(db, "lead").withdrawn.length, 2);
+});
+
+test("voice groups retain IDs when renamed, with individual review for overlap and ambiguous turns", (t) => {
+  const { db, input } = example(t);
+  const segments = [1, 2, 1, 2, 1, 2].map((voiceId, i) => ({
+    start: i,
+    end: i + 1,
+    voiceId,
+    speaker: "Speaker " + voiceId,
+    text: "Turn " + i,
+    ...(i === 2 ? { overlap: true } : i === 4 ? { uncertain: true } : {}),
+  }));
+  const row = importInterview(db, "lead", { ...input, segments });
+  const groups = groupVoices(row.segments);
+  assert.deepEqual(
+    groups.map((g) => [g.count, g.flagged]),
+    [
+      [3, 2],
+      [3, 0],
+    ],
+  );
+  const assigned = nameVoice(
+    segments,
+    groups[0].key,
+    "Jamie Example",
+    "candidate",
+  );
+  const named = nameVoice(assigned, groups[1].key, "Robin", "interviewer");
+  assert.deepEqual(
+    segments.map((s) => s.speaker),
+    [
+      "Speaker 1",
+      "Speaker 2",
+      "Speaker 1",
+      "Speaker 2",
+      "Speaker 1",
+      "Speaker 2",
+    ],
+  );
+  assert.deepEqual(
+    named.map((s) => s.speakerRole),
+    [
+      "candidate",
+      "interviewer",
+      "unidentified",
+      "interviewer",
+      "unidentified",
+      "interviewer",
+    ],
+  );
+  const reviewed = saveTranscript(db, "lead", {
+    ...row,
+    segments: named,
+    reviewed: true,
+  });
+  assert.deepEqual(reviewedInterviews(db, "lead")[0].segments, named);
+  assert.deepEqual(interview(db, "lead", reviewed.id, 1).segments, segments);
+  assert.deepEqual(
+    groupVoices(named).map((g) => g.key),
+    groups.map((g) => g.key),
+  );
+  for (const patch of [
+    { voiceId: -1 },
+    { voiceId: "voice-2" },
+    { overlap: 1 },
+    { uncertain: "yes" },
+  ])
+    assert.throws(
+      () =>
+        saveTranscript(db, "lead", {
+          ...reviewed,
+          segments: [{ ...named[0], ...patch }],
+        }),
+      { status: 422 },
+    );
+});
+
+test("bulk naming cannot change confirmed speaker roles, including legacy mixed roles", (t) => {
+  const { db, input } = example(t);
+  for (const group of [{ voiceId: 1 }, {}]) {
+    const source = [
+      {
+        ...cue,
+        ...group,
+        start: 0,
+        end: 1,
+        speaker: "Same",
+        speakerRole: "candidate",
+      },
+      {
+        ...cue,
+        ...group,
+        start: 1,
+        end: 2,
+        speaker: "Same",
+        speakerRole: "interviewer",
+      },
+      {
+        ...cue,
+        ...group,
+        start: 2,
+        end: 3,
+        speaker: "Same",
+        speakerRole: "unidentified",
+        roleLocked: true,
+      },
+    ];
+    const key = groupVoices(source)[0].key;
+    for (const role of ["", "candidate", "interviewer"]) {
+      const renamed = nameVoice(source, key, "New name", role);
+      assert.deepEqual(
+        renamed.map((t) => t.speakerRole),
+        ["candidate", "interviewer", "unidentified"],
+      );
+    }
+    if (group.voiceId) {
+      const row = importInterview(db, "lead", {
+        ...input,
+        segments: source,
+        reviewed: true,
+      });
+      const renamed = nameVoice(
+        row.segments,
+        key,
+        "Jamie Example",
+        "candidate",
+      );
+      saveTranscript(db, "lead", { ...row, segments: renamed, reviewed: true });
+      const current = reviewedInterviews(db, "lead")[0].segments;
+      assert.deepEqual(
+        current.map((t) => t.speakerRole),
+        ["candidate", "interviewer", "unidentified"],
+      );
+      assert.equal(current[2].roleLocked, true);
+    }
+  }
+});
+
+test("a merged legacy paragraph can be separated at a confirmed text cursor and time", () => {
+  const original = [
+    {
+      ...cue,
+      voiceId: 2,
+      text: "What changed? 檔案重複咗。",
+      rawText: "machine draft",
+    },
+  ];
+  for (const [at, index] of [
+    [0, 13],
+    [1.7, 13],
+    [0.9, 0],
+    [0.9, 80],
+  ])
+    assert.equal(splitTurn(original, 0, at, index), null);
+  const next = splitTurn(original, 0, 0.95, 13);
+  assert.equal(next[0].text, "What changed?");
+  assert.equal(next[0].end, 0.95);
+  assert.equal(next[0].voiceId, 2);
+  assert.equal(next[0].rawText, undefined);
+  assert.deepEqual(next[1], {
+    start: 0.95,
+    end: 1.5,
+    speaker: "",
+    text: "檔案重複咗。",
+  });
+  assert.equal(original[0].rawText, "machine draft");
+});
+
+test("speaker count accepts auto by default and rejects malformed or out-of-range hints before launching inference", async () => {
+  for (const speakerCount of [-1, 1.5, "2", 101, NaN, null])
+    await assert.rejects(transcribeAudio({ speakerCount }), { status: 422 });
 });
 
 if (process.env.TALENT_TEST_INTERVIEW_WAV) {

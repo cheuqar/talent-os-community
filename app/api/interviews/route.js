@@ -161,8 +161,9 @@ export function POST(request) {
       const audio = db.transaction(() =>
         audioForTranscription(db, current(), id, version),
       )();
-      const { segments, provider } = await transcribeAudio(audio, () =>
-        checkTranscriptionAccess(db, current(), id, version),
+      const { segments, provider } = await transcribeAudio(
+        { ...audio, speakerCount: body.speakerCount },
+        () => checkTranscriptionAccess(db, current(), id, version),
       );
       // Revalidate session, scope and version after potentially lengthy inference.
       const row = saveTranscript(
