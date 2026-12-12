@@ -2,6 +2,8 @@
 
 **Qwen/Qwen4-35B-A3B is Talent OS Community's primary supported self-hosted recruitment assistant model.** On 12 December 2026 the application passed 12 of 12 measured requests on the official FP8 checkpoint. All 15 answer rows quoted the expected source exactly. Interview transcription uses its own local speech and speaker models. [Self-hosting guide](../assistant.md#self-hosted-qwen) · [Speech setup](../interviews.md)
 
+This is the initial four-case benchmark. The [recruiter workflow study](recruiter-workflows.md) covers the later release, live call preparation, concurrent users, long records and speaker-linked interview follow-up.
+
 ## Recruitment workflows
 
 We ran three sequential repetitions of each case against the warm model. Each request rebuilt the preview from a fictional SQLite workspace, approved the selected evidence, sent it through the production Pi adapter and checked the returned rows. Seven local controls separately checked access, consent, protected profiles, speaker attribution and refusal to rank candidates.

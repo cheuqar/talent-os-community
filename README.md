@@ -33,7 +33,7 @@ These three accounts share the example password. Use separate credentials and a 
 | Manage several searches for one client | **Client portfolio** groups related openings into hiring batches. Individual openings, confidential assignments, variable targets and archived work keep their own history. |
 | Find a person across multiple applications | **Talent directory** searches names, experience, clients and openings. Open a profile for its authorized application history and the curator's PDF CV. |
 | Capture an interview | **Interviews** records from the microphone or opens an audio file. On-device transcription shows who spoke when. Name a speaker once, replay their turns, split a mixed passage or rerun a saved recording with a known speaker count. [Interview guide](docs/interviews.md) · [Speaker tests](docs/benchmarks/interview-speakers.md) |
-| Prepare a conversation with evidence | Prepare a client intake, interview, debrief or placement check-in from the record you are working on. Each guide links back to its evidence. **Qwen4-35B-A3B is the primary supported self-hosted model.** Choose Qwen, OpenAI or OpenCode Go per request using the pi.dev SDK. [Assistant guide](docs/assistant.md) · [Measured AWS results](docs/benchmarks/qwen4-35b-a3b.md) |
+| Prepare a conversation with evidence | Prepare a client intake, interview, debrief or placement check-in from the record you are working on. Each guide links back to its evidence. **Qwen4-35B-A3B is the primary supported self-hosted model.** Choose Qwen, OpenAI or OpenCode Go per request using the pi.dev SDK. [Assistant guide](docs/assistant.md) · [Recruiter workflow benchmarks](docs/benchmarks/recruiter-workflows.md) · [AWS configuration](docs/benchmarks/qwen4-35b-a3b.md) |
 | Account for a placement | **Openings and follow-ups** keep offer versions, accepted seats, delays, no-shows, actual starts and replacements distinct. **Reports** reconstruct balances as of a chosen date. [Agency workflows](docs/agency-workflows.md) |
 
 In the example, North Pier Retail has four openings and 13 fixed seats. Autumn Expansion groups three of the openings. The fourth, Finance Manager, reports directly to the client. Each organization profile opens its own accounts, grants, files and records.
@@ -48,6 +48,8 @@ npm start
 ```
 
 The server reads `TALENT_WORKSPACE` to select its workspace. `npm run dev` starts the usual development server. Keep real records, provider credentials and database backups in private storage. The repository includes source code and the fictional North Pier example.
+
+For a customer-owned AWS installation, the project is evaluating Bedrock and a one-click CloudFormation deployment. The delivery plan lists the model comparison and security checks required before a launch button ships. [AWS hosting and model comparison](docs/aws-delivery-plan.md)
 
 ## Contribute
 
