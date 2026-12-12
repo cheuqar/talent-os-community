@@ -1,12 +1,13 @@
+import { browserWorkspace } from "./browser-workspace.mjs";
 import { test, expect } from "@playwright/test";
 import { performance } from "node:perf_hooks";
-import { connect, addUser, now } from "../lib/store.mjs";
+import { addUser, now } from "../lib/store.mjs";
 import { grant } from "../lib/scope.mjs";
 import { directory, portfolio } from "../lib/read.mjs";
 test("200 clients and 2,000 roles keep search in the first viewport and pages stable", async ({
   page,
 }) => {
-  const db = connect(),
+  const db = browserWorkspace(),
     t = now();
   db.transaction(() => {
     addUser(db, "growth", "示範組合主管", "growth-fixture");

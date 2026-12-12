@@ -1,44 +1,47 @@
 "use client";
+import { t as uiText, language } from "./i18n.js";
 import { useEffect, useState, useRef } from "react";
 export const txt = {
-  revise: "修訂職位要求",
-  fixed: "固定席位",
-  unknown: "人數待定",
-  rolling: "持續招聘",
-  active: "招聘中",
-  paused: "暫停",
-  closed: "已結束",
-  archived: "已封存",
-  completed: "已完成",
-  available: "可招聘",
-  held: "暫緩",
-  filled: "已到職",
-  reserved: "待到職",
-  retired: "已撤銷",
-  pending: "待到職",
-  failed: "未有到職",
-  departed: "已離職",
-  issued: "待回覆",
-  withdrawn: "已撤回",
-  superseded: "已修訂",
-  accepted: "已接受",
-  candidate: "候選人",
-  client: "客戶",
-  created: "建立職位",
-  membership: "調動批次",
-  capacity: "調整目標",
-  seat: "調整席位",
-  application: "開立申請",
-  issue: "批准及發出聘書",
-  withdraw: "撤回聘書",
-  accept: "接受聘書",
-  delay: "延後到職",
-  confirm: "確認到職",
-  fail: "記錄未到職",
-  depart: "記錄離職",
-  owner: "交接職位",
-  status: "更改招聘狀態",
-  task: "更新跟進",
+  applied: uiText("已申請"),
+  expired: uiText("聘書已到期"),
+  revise: uiText("修訂職位要求"),
+  fixed: uiText("固定席位"),
+  unknown: uiText("人數待定"),
+  rolling: uiText("持續招聘"),
+  active: uiText("招聘中"),
+  paused: uiText("暫停"),
+  closed: uiText("已結束"),
+  archived: uiText("已封存"),
+  completed: uiText("已完成"),
+  available: uiText("可招聘"),
+  held: uiText("暫緩"),
+  filled: uiText("已到職"),
+  reserved: uiText("待到職"),
+  retired: uiText("已撤銷"),
+  pending: uiText("待到職"),
+  failed: uiText("未有到職"),
+  departed: uiText("已離職"),
+  issued: uiText("待回覆"),
+  withdrawn: uiText("已撤回"),
+  superseded: uiText("已修訂"),
+  accepted: uiText("已接受"),
+  candidate: uiText("候選人"),
+  client: uiText("客戶"),
+  created: uiText("建立職位"),
+  membership: uiText("調動批次"),
+  capacity: uiText("調整目標"),
+  seat: uiText("調整席位"),
+  application: uiText("開立申請"),
+  issue: uiText("批准及發出聘書"),
+  withdraw: uiText("撤回聘書"),
+  accept: uiText("接受聘書"),
+  delay: uiText("延後到職"),
+  confirm: uiText("確認到職"),
+  fail: uiText("記錄未到職"),
+  depart: uiText("記錄離職"),
+  owner: uiText("交接職位"),
+  status: uiText("更改招聘狀態"),
+  task: uiText("更新跟進"),
 };
 export const url = (view, params = {}) =>
   "?" +
@@ -54,12 +57,27 @@ export function Link({ view, params, children, ...props }) {
     </a>
   );
 }
+export function activeOrganization() {
+  const active = document.querySelector("[data-talent-organization]")?.dataset
+    .talentOrganization;
+  if (active) return active;
+  if (location.pathname.startsWith("/org/"))
+    throw new Error(uiText("未能識別所屬機構。請重新選擇工作區。"));
+  return "";
+}
+export function attachmentUrl(kind, id) {
+  const org = activeOrganization();
+  const q = new URLSearchParams({ kind, id });
+  if (org) q.set("org", org);
+  return "/api/attachments?" + q;
+}
+
 export const today = () =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Hong_Kong" }).format(
     new Date(),
   );
 export const time = (v) =>
-  new Intl.DateTimeFormat("zh-HK", {
+  new Intl.DateTimeFormat(language() === "en" ? "en-HK" : "zh-HK", {
     timeZone: "Asia/Hong_Kong",
     dateStyle: "short",
     timeStyle: "short",
@@ -67,7 +85,7 @@ export const time = (v) =>
 export const stamp = (v) =>
   v ? new Date(v + ":00+08:00").toISOString() : undefined;
 export async function api(view, params = {}, body) {
-  const org = location.pathname.match(/^\/org\/([A-Za-z0-9_-]+)\/?$/)?.[1];
+  const org = activeOrganization();
   const headers = org ? { "x-talent-organization": org } : {};
   const response = await fetch(
     "/api/workspace" + url(view, params),
@@ -135,10 +153,10 @@ export function Note({ children, error = false }) {
 export function Form({
   run,
   children,
-  submit = "儲存",
+  submit = uiText("儲存"),
   onConflict,
   secondary,
-  success = "已儲存。",
+  success = uiText("已儲存。"),
 }) {
   const [busy, setBusy] = useState(false),
     [msg, setMsg] = useState(""),
@@ -173,7 +191,7 @@ export function Form({
     <form onSubmit={send} className="form">
       <div className="fields">{children}</div>
       <div className="actions">
-        <button disabled={busy}>{busy ? "處理中…" : submit}</button>
+        <button disabled={busy}>{busy ? uiText("處理中…") : submit}</button>
         {secondary}
       </div>
       <Note error={err}>{msg}</Note>
@@ -185,13 +203,13 @@ export const send = (op, target, payload, id, version) =>
 export function Metrics({ r }) {
   if (!r) return null;
   return (
-    <section className="metrics" aria-label="可見職位席位統計">
+    <section className="metrics" aria-label={uiText("可見職位席位統計")}>
       {[
-        ["固定席位", r.target],
-        ["已到職", r.filled],
-        ["待到職", r.reserved],
-        ["可招聘", r.available],
-        ["暫緩", r.held],
+        [uiText("固定席位"), r.target],
+        [uiText("已到職"), r.filled],
+        [uiText("待到職"), r.reserved],
+        [uiText("可招聘"), r.available],
+        [uiText("暫緩"), r.held],
       ].map(([label, n]) => (
         <div key={label}>
           <span>{label}</span>
@@ -202,8 +220,11 @@ export function Metrics({ r }) {
         <p>
           {["unknown", "rolling"].map((m) => (
             <span key={m} className="modeLine">
-              {txt[m]} {r[m]} 個職位 · 已到職 {r.byMode[m].filled} 人 · 待到職{" "}
-              {r.byMode[m].reserved} 人
+              {txt[m]} {r[m]}
+              {uiText(" 個職位 · 已到職")}
+              {r.byMode[m].filled}
+              {uiText(" 人 · 待到職")} {r.byMode[m].reserved}
+              {uiText(" 人")}
             </span>
           ))}
         </p>
@@ -218,13 +239,13 @@ export function OpeningTable({ rows }) {
         <thead>
           <tr>
             {[
-              "職位／參考編號",
-              "負責人",
-              "目標",
-              "已到職",
-              "待到職",
-              "可招聘",
-              "下一步",
+              uiText("職位／參考編號"),
+              uiText("負責人"),
+              uiText("目標"),
+              uiText("已到職"),
+              uiText("待到職"),
+              uiText("可招聘"),
+              uiText("下一步"),
             ].map((x) => (
               <th key={x}>{x}</th>
             ))}
@@ -258,10 +279,17 @@ export function OpeningTable({ rows }) {
   );
 }
 export function ErrorOrLoading({ result }) {
-  return <Note error={!!result.error}>{result.error || "載入中…"}</Note>;
+  return (
+    <Note error={!!result.error}>{result.error || uiText("載入中…")}</Note>
+  );
 }
 export function Icon({ name }) {
   const paths = {
+    today: "M3 4h7v7H3z M14 4h7v4h-7z M3 15h7v5H3z M14 12h7v8h-7z",
+    interviews:
+      "M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 11v1a7 7 0 0 0 14 0v-1 M12 19v3 M8 22h8",
+    assistant: "M4 4h16v12H9l-5 4z M8 9h8 M8 12h5",
+    documents: "M5 3h9l5 5v13H5z M14 3v5h5 M8 12h8 M8 16h6",
     talents: "M15 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0 M5 20v-2a7 7 0 0 1 14 0v2z",
     portfolio: "M3 7h7l2 2h9v11H3z M3 7V5h7l2 2h8v2",
     work: "M4 6h16v14H4z M8 3v6 M16 3v6 M4 11h16",

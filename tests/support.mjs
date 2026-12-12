@@ -1,3 +1,4 @@
+import { profileRevision } from "../lib/profile-version.mjs";
 import { connect, uid, addUser } from "../lib/store.mjs";
 import { command } from "../lib/commands.mjs";
 import { history, project } from "../lib/timeline.mjs";
@@ -13,7 +14,14 @@ export function setup(filename = ":memory:") {
     return command(
       db,
       a,
-      { op, target, payload, id: uid("cmd"), version: version(target) },
+      {
+        op,
+        target,
+        payload,
+        id: uid("cmd"),
+        version:
+          op === "editTalent" ? profileRevision(db, target) : version(target),
+      },
       { clock, ...opts },
     );
   }

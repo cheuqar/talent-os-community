@@ -1,0 +1,231 @@
+.assistant {
+  --accent-paper: #e6f0e8;
+  overflow-wrap: anywhere;
+}
+.assistant > h1 {
+  margin-bottom: 8px;
+}
+.assistant > .sub {
+  margin: 0 0 26px;
+}
+.assist-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 32%) minmax(0, 1fr);
+  gap: clamp(22px, 3vw, 48px);
+  align-items: start;
+}
+.assist-layout form,
+.assist-layout section {
+  min-width: 0;
+}
+.assistant fieldset {
+  display: grid;
+  gap: 14px;
+  margin: 0 0 20px;
+  padding: 16px 18px 18px;
+}
+.assistant legend {
+  padding: 0 6px;
+  margin-left: -6px;
+}
+.assistant :is(select, textarea) {
+  width: 100%;
+}
+.assistant textarea {
+  resize: vertical;
+}
+.assistant .field,
+.assist-person {
+  min-width: 0;
+}
+.assist-person {
+  display: grid;
+  gap: 7px;
+}
+.assist-person small,
+.assistant fieldset > small {
+  font-size: 0.8rem;
+}
+.assist-review {
+  padding-top: 6px;
+}
+.assist-review h2 {
+  margin: 0 0 12px;
+}
+.assist-review h2:focus {
+  outline: none;
+}
+.assist-guide > p {
+  color: var(--sub);
+  margin: 0 0 20px;
+}
+.assist-guide button {
+  display: grid;
+  text-align: left;
+  width: 100%;
+  gap: 5px;
+  padding: 16px 24px 16px 18px;
+  margin-bottom: 12px;
+  background: white;
+  font-weight: 400;
+}
+.assist-guide button:hover {
+  background: var(--soft);
+  filter: none;
+}
+.assist-guide button strong {
+  color: var(--teal);
+}
+.assist-guide button strong::after {
+  content: "↙";
+  margin-left: 9px;
+  font-weight: 400;
+}
+.assist-guide small {
+  margin-top: 20px;
+}
+.assist-question {
+  color: var(--ink);
+  background: var(--soft);
+  border-left: 3px solid var(--teal);
+  padding: 13px 16px;
+  white-space: pre-wrap;
+}
+.assist-source {
+  scroll-margin-top: 20px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.assist-source:target {
+  background: var(--accent-paper);
+}
+.assist-source > div {
+  display: flex;
+  gap: 9px;
+  align-items: baseline;
+  font-size: 0.86rem;
+}
+.assist-source p,
+.assist-answer p {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+}
+.assist-cite {
+  display: inline-block;
+  background: var(--accent-paper);
+  color: var(--teal);
+  font:
+    650 0.82rem/1.4 ui-monospace,
+    monospace;
+  border-radius: 4px;
+  padding: 3px 6px;
+}
+.assist-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 22px;
+  margin: 24px 0;
+}
+.assist-pair:empty {
+  display: none;
+}
+.assist-pair h3 {
+  margin: 0;
+  border-bottom: 2px solid var(--teal);
+  padding-bottom: 9px;
+}
+.assist-answer blockquote {
+  font-size: 0.9rem;
+  color: var(--sub);
+  margin: 10px 0;
+}
+.assist-answer {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0 16px;
+}
+.assist-answer strong {
+  font-size: 0.87rem;
+  color: var(--teal);
+}
+.assist-approval {
+  padding: 18px;
+  margin: 24px 0 12px;
+  background: var(--soft);
+  border-radius: 6px;
+}
+.assist-approval label {
+  display: flex;
+  gap: 10px;
+  margin: 10px 0;
+}
+.assist-approval input {
+  flex-shrink: 0;
+  margin: 3px 0 0;
+}
+.assist-approval button {
+  margin-top: 8px;
+}
+@media (max-width: 940px) {
+  .assist-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .assist-layout form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: 0 14px;
+    align-items: start;
+  }
+  .assistant > .sub {
+    margin-bottom: 16px;
+  }
+}
+.assist-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.assist-heading h2 {
+  margin-bottom: 0;
+}
+.assist-conversation {
+  margin: 22px 0 32px;
+}
+.assist-conversation:first-child {
+  margin-top: 0;
+}
+.assist-turn > summary span {
+  color: var(--sub);
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+.assist-turn > summary strong {
+  display: block;
+  margin-top: 6px;
+}
+.assist-turn .assist-pair {
+  margin: 16px 0;
+}
+.assist-turn .assist-answer button {
+  margin-top: 12px;
+  font-size: 0.9rem;
+}
+.assist-focus {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  background: var(--soft);
+  padding: 12px;
+  border-left: 3px solid var(--teal);
+}
+.assist-focus button {
+  background: white;
+}
+.assist-local-only {
+  margin-top: 8px;
+  color: var(--focus);
+  font-weight: 600;
+}

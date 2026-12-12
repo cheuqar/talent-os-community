@@ -1,0 +1,53 @@
+name: Community checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    name: Node 24 / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - if: runner.os == 'Linux'
+        run: npx playwright install --with-deps chromium
+      - if: runner.os == 'Linux'
+        run: npm run test:browser
+      - name: Exercise first launch and reopen
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for launch in 1 2; do
+            PORT=4388 node scripts/demo.mjs > "$RUNNER_TEMP/talent-demo.log" 2>&1 &
+            server=$!
+            trap 'kill "$server" 2>/dev/null || true' EXIT
+            curl --silent --show-error --fail --retry 20 --retry-all-errors --retry-delay 1 \
+              http://127.0.0.1:4388/ -o "$RUNNER_TEMP/talent-home.html"
+            node --input-type=module -e '
+              const response = await fetch("http://127.0.0.1:4388/api/workspace", {
+                method: "POST", headers: {"content-type":"application/json"},
+                body: JSON.stringify({action:"login", user:"lead", password:"NorthPier-demo"})
+              });
+              if (!response.ok || !(await response.json()).ok) process.exit(1);
+            '
+            kill "$server"
+            wait "$server" || true
+            trap - EXIT
+          done

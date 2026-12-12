@@ -1,3 +1,6 @@
+import { errorText, requestLanguage } from "../../../lib/locale.mjs";
+import { localizeRecords } from "../../../lib/localized-content.mjs";
+import { talentDirectory, talentProfile } from "../../../lib/talent.mjs";
 import { documents } from "../../../lib/documents.mjs";
 import { organizationSession } from "../../../lib/organizations.mjs";
 import { cookies } from "next/headers";
@@ -11,6 +14,7 @@ import {
 import { user, clientAccess } from "../../../lib/scope.mjs";
 import {
   portfolio,
+  overview,
   detail,
   directory,
   catalog,
@@ -36,11 +40,13 @@ const reply = (data, status = 200) =>
       "X-Content-Type-Options": "nosniff",
     },
   });
-function failure(e) {
-  if (e instanceof Problem) return reply({ error: e.message }, e.status);
-  if (e instanceof SyntaxError) return reply({ error: "資料格式無效。" }, 400);
+function failure(e, request) {
+  const msg = (text) => errorText(requestLanguage(request), text);
+  if (e instanceof Problem) return reply({ error: msg(e.message) }, e.status);
+  if (e instanceof SyntaxError)
+    return reply({ error: msg("資料格式無效。") }, 400);
   console.error("Workspace error:", e.code || e.name);
-  return reply({ error: "未能儲存或讀取資料。請再試一次。" }, 500);
+  return reply({ error: msg("未能儲存或讀取資料。請再試一次。") }, 500);
 }
 export async function GET(request) {
   let db, cookie;
@@ -49,46 +55,52 @@ export async function GET(request) {
       request.headers.get("x-talent-organization"),
     ));
     const a = actor(db, (await cookies()).get(cookie)?.value);
+    const locale = requestLanguage(request);
     const q = Object.fromEntries(new URL(request.url).searchParams);
-    return reply(
-      db.transaction(() => {
-        switch (q.view) {
-          case "documents":
-            return documents(db, a);
-          case "document":
-            return documents(db, a, q.id || "-1");
-          case "me":
-            return user(db, a);
-          case "directory":
-            return directory(db, a, q);
-          case "management":
-            return catalog(db, a);
-          case "client":
-          case "batch":
-            return containerDetail(db, a, q.view, q.id);
-          case "options":
-            return options(db, a, q);
-          case "opening":
-            return detail(db, a, q.id);
-          case "people":
-            return candidates(db, a);
-          case "followup":
-            return followup(db, a, q.id, q.task);
-          case "work":
-            return work(db, a);
-          case "report":
-            return report(db, a, q);
-          case "container":
-            return previewContainer(db, a, q.id, q.kind || "batch");
-          case "list":
-            return portfolio(db, a, q);
-          default:
-            throw new Problem(404, "找不到這個頁面。");
-        }
-      })(),
-    );
+    const read = () => {
+      switch (q.view) {
+        case "documents":
+          return documents(db, a);
+        case "document":
+          return documents(db, a, q.id || "-1");
+        case "me":
+          return user(db, a);
+        case "directory":
+          return directory(db, a, q);
+        case "management":
+          return catalog(db, a);
+        case "client":
+        case "batch":
+          return containerDetail(db, a, q.view, q.id);
+        case "options":
+          return options(db, a, q);
+        case "opening":
+          return detail(db, a, q.id);
+        case "talents":
+          return talentDirectory(db, a, q, locale);
+        case "talent":
+          return talentProfile(db, a, q.id || "");
+        case "people":
+          return candidates(db, a);
+        case "followup":
+          return followup(db, a, q.id, q.task);
+        case "today":
+          return overview(db, a, q);
+        case "work":
+          return work(db, a);
+        case "report":
+          return report(db, a, q);
+        case "container":
+          return previewContainer(db, a, q.id, q.kind || "batch");
+        case "list":
+          return portfolio(db, a, q);
+        default:
+          throw new Problem(404, "找不到這個頁面。");
+      }
+    };
+    return reply(db.transaction(() => localizeRecords(db, locale, read()))());
   } catch (e) {
-    return failure(e);
+    return failure(e, request);
   } finally {
     db?.close();
   }
@@ -146,7 +158,8 @@ export async function POST(request) {
       check(clientAccess(db, a, body.client), "沒有此項操作權限。", 403);
       const run = () =>
         intakeLines(db, a, body.client, body.request, body.lines);
-      if (body.action === "intake") return reply(run());
+      if (body.action === "intake")
+        return reply(localizeRecords(db, requestLanguage(request), run()));
       // Run precisely the same validations, including duplicates across selected lines.
       const stop = {};
       let result;
@@ -158,12 +171,12 @@ export async function POST(request) {
       } catch (e) {
         if (e !== stop) throw e;
       }
-      return reply(result);
+      return reply(localizeRecords(db, requestLanguage(request), result));
     }
     check(body.action === "command", "不明操作。", 422);
     return reply(command(db, a, body));
   } catch (e) {
-    return failure(e);
+    return failure(e, request);
   } finally {
     db?.close();
   }

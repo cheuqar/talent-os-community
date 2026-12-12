@@ -1,82 +1,55 @@
-# Talent OS Community Edition
+<img src="public/brand/talent-os.png" alt="" width="68" height="68">
 
-A local recruitment workspace for agencies. Manage a client’s individual openings and multi-role hiring batches, reserve seats when an offer is accepted, and record the actual start when the candidate joins. The interface uses Hong Kong Traditional Chinese. The core workflow runs without provider credentials.
+# Talent OS Community
 
-## Run the fictional demo
+A local-first recruitment workspace for agencies. Move from a client brief to a hiring batch, an individual opening, a recorded interview, a signed offer and a confirmed start. The interface opens in English and also supports Hong Kong Traditional Chinese. Each organization uses its own SQLite database.
 
-Use Node.js 24 and npm. The app binds to the loopback interface on port **4387**.
+![The daily desk in the North Pier example, showing scheduled follow-ups and links to the associated roles](docs/media/workspace.png)
+
+## Try it locally
+
+Install **Node.js 24** and npm. From the project directory run:
 
 ```sh
-nvm use
 npm ci
-npm run workspace -- demo
+npm run demo
+```
+
+Open the [local workspace](http://127.0.0.1:4387). Sign in as **`lead`** with **`NorthPier-demo`**. The first launch prepares North Pier Retail in `data/community-demo`. Later launches reopen it. Set `PORT` to choose a different local port. The core workflow and the local evidence preview work without provider accounts. The language menu is available before and after sign-in and remembers your choice for your next visit. Provider calls are disabled in this example by default.
+
+| Account | What to try |
+| --- | --- |
+| `lead` | Manage clients, open Morgan Lau’s CV, follow a placement and record an interview. |
+| `sales` | Work on the Sales associate opening and its candidates. |
+| `audit` | Review the four example openings and their histories with read access. |
+
+These three accounts share the example password. Use separate credentials and a separate workspace for operational records. [Workspace administration](docs/workspaces.md)
+
+## Inside the workspace
+
+| When you need to… | Open |
+| --- | --- |
+| Decide whom to call first | **Daily desk** sorts offer deadlines, starts, role actions and follow-ups by Hong Kong date. Switch between your work and the visible team's work. |
+| Manage several searches for one client | **Client portfolio** groups related openings into hiring batches. Individual openings, confidential assignments, variable targets and archived work keep their own history. |
+| Find a person across multiple applications | **Talent directory** searches names, experience, clients and openings. Open a profile for its authorized application history and the curator's PDF CV. |
+| Capture an interview | **Interviews** records from the microphone or accepts an audio file. Optional on-device Qwen3-ASR transcribes speech and groups speakers. Recruiters can correct, name and review the segments against playback. [Interview guide](docs/interviews.md) |
+| Prepare a conversation with evidence | **Recruiter assistant** previews the selected role, scoped candidate records and reviewed interview excerpts. Choose an OpenAI or OpenCode Go model per request using the pi.dev SDK. [Assistant guide](docs/assistant.md) |
+| Account for a placement | **Openings and follow-ups** keep offer versions, accepted seats, delays, no-shows, actual starts and replacements distinct. **Reports** reconstruct balances as of a chosen date. [Agency workflows](docs/agency-workflows.md) |
+
+In the example, North Pier Retail has four openings and 13 fixed seats. Autumn Expansion groups three of the openings. The fourth, Finance Manager, reports directly to the client. Each organization profile opens its own accounts, grants, files and records.
+
+## Run an installation
+
+Create an account in a fresh workspace using the [administration guide](docs/workspaces.md). Serve the production build on the loopback interface:
+
+```sh
 npm run build
 npm start
 ```
 
-Open [the local workspace](http://127.0.0.1:4387). For development, `npm run dev` starts the same workspace on the same port. Run one server at a time per port.
+The server reads `TALENT_WORKSPACE` to select its workspace. `npm run dev` starts the usual development server. Keep real records, provider credentials and database backups in private storage. The repository includes source code and the fictional North Pier example.
 
-| Demo account | Password         | Access                                                           |
-| ------------ | ---------------- | ---------------------------------------------------------------- |
-| `lead`       | `NorthPier-demo` | Manage North Pier Retail, its four openings and their placements |
-| `sales`      | `NorthPier-demo` | Manage Sales associate and navigate its client and batch         |
-| `audit`      | `NorthPier-demo` | Read the four fictional openings                                 |
-
-The demo command seeds an empty workspace. An existing workspace retains its data across restarts. Demo credentials are for local fictional records.
-
-## Work with a client
-
-1. Open North Pier Retail in the client portfolio. Autumn Expansion groups three openings. Finance Manager is an individual opening. Search by client name, job title or client reference at the top of the portfolio.
-2. Add an opening under the client, or open a batch to add several role lines. Preview the selected lines, correct invalid rows and submit. A matching client reference lets you choose an existing opening or confirm a separate search. From a batch, choose an existing opening by name to preview and confirm a move.
-3. Open a role to add a candidate or select a previously visible person. Approve an offer with its terms, expiry and planned start. Record acceptance to reserve capacity. Confirm the actual start in the placements tab. A pause blocks new reservations and keeps existing placements available for follow-up.
-4. Use the seats tab to change the target, hold or release vacancies, revise the brief, hand over work, or close recruitment. Unknown and rolling targets track actual allocations. A departure holds a fixed vacancy until a consultant releases or retires it. The follow-up list includes assigned work on archived openings. Select a candidate’s follow-up to see the contact, responsible consultant and due date. Complete it or reschedule it to return to the same queue.
-5. Use the report to select the client, batch and Hong Kong date interval. The end date is exclusive. Closing balances use membership at period end. Actual starts use membership at the time of the start. An optional knowledge cutoff reproduces the facts recorded by that time.
-
-In the initial demo the lead sees **13 fixed seats across four openings**. Autumn Expansion has **12 seats** comprising four filled, three reserved, five available and zero held. The sales consultant sees eight seats comprising three filled, two reserved and three available.
-
-## Start an empty private workspace
-
-`TALENT_WORKSPACE` selects a local directory under `data/`. The default is `local`. Use the same setting for the account commands and the server. Use a different workspace name for an independent installation.
-
-```sh
-export TALENT_WORKSPACE=agency
-read -rs TALENT_PASSWORD
-export TALENT_PASSWORD
-npm run workspace -- user manager "Recruitment manager" --admin
-unset TALENT_PASSWORD
-npm start
-```
-
-Enter a password of at least 12 characters at the silent prompt. Sign in as the new manager, create a client, then add an opening directly or create a batch first. Use the same account command without `--admin` to create a consultant. The local administrator can grant or revoke access using the internal ID from the record URL.
-
-```sh
-npm run workspace -- grant consultant opening OPENING_ID manage
-npm run workspace -- grant reviewer client CLIENT_ID read
-npm run workspace -- grant coordinator client CLIENT_ID label
-npm run workspace -- grant coordinator batch BATCH_ID manage
-npm run workspace -- revoke consultant opening OPENING_ID
-```
-
-Restricted openings need an explicit opening grant, including for administrators. Client read and manage grants cover ordinary openings. A label grant provides the record name and references for navigation. A batch manager with client navigation access can create openings in that batch and receives management access to each opening they create. Batch management, task ownership and assignment alone do not grant access to confidential openings. Before removing the last management grant for a consultant with pending placements or unfinished follow-ups, hand over or resolve that work. Login sessions expire after 12 hours.
-
-The SQLite file is `data/<workspace>/portfolio.sqlite`. Keep the workspace directory private. For an offline backup, stop all writers and copy the entire workspace directory. Restore the copy under a fresh workspace name, then start the server with that name. This release covers local portfolio and placement operations. Client delivery packs, interview recording and hosted multi-organization deployment are outside its feature set.
-
-## Organization profiles on a local installation
-
-A profile selects a whole SQLite workspace. Each organization has its own accounts, sessions, clients, talent and activity. The talent directory shows people from openings the signed-in user can access.
-
-To label an existing installation, point the first profile at its existing workspace directory. Existing people and their applications keep their IDs. Provision any additional workspaces and accounts with the workspace command above. In the default installation, save the registry as `data/local/organizations.json` (or under the directory selected by `TALENT_WORKSPACE`):
-
-```json
-[
-  {"id": "north", "name": "North Agency", "workspace": "local"},
-  {"id": "south", "name": "South Agency", "workspace": "south"}
-]
-```
-
-The home page opens the first profile. The organization selector opens the chosen profile at its own URL. Sign in separately the first time you open each one. Profile names are visible on the local sign-in page. Keep the registry, databases and interview demo content in ignored local storage. With no registry, the original single-workspace setup remains available.
-
-## Run the checks
+## Contribute
 
 ```sh
 npm test
@@ -85,4 +58,6 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-The domain tests use fictional databases and independent connections. Browser checks start a production build on an ephemeral loopback port with an isolated workspace. They cover manager navigation, named report filters, opening intake and placement, mobile navigation, scoped access and a 200-client portfolio.
+The tests create isolated SQLite workspaces. They exercise seat accounting, access grants, concurrent writes, candidate files, the assistant and browser workflows. Optional speech model setup is documented in the [interview guide](docs/interviews.md).
+
+See the [contributor guide](CONTRIBUTING.md), [security policy](SECURITY.md) and [MIT license](LICENSE).

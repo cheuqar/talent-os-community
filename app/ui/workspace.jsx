@@ -1,15 +1,7 @@
 "use client";
+import { t as uiText, language } from "./i18n.js";
 import { useState, useEffect } from "react";
-import {
-  Link,
-  Icon,
-  Field,
-  Form,
-  Note,
-  api,
-  useData,
-  ErrorOrLoading,
-} from "./common";
+import { Link, Icon, Field, Form, Note, api } from "./common";
 import {
   Portfolio,
   Management,
@@ -20,19 +12,27 @@ import {
 } from "./portfolio";
 import Documents from "./documents";
 import Opening from "./opening";
+import LanguagePicker from "./language";
+import Today from "./today";
+import Talents from "./talents";
+import Interviews from "./interviews";
+import Assistant from "./assistant";
 const nav = [
-  ["portfolio", "客戶與職位"],
-  ["talents", "人才名冊"],
-  ["work", "待辦跟進"],
-  ["report", "招聘報表"],
-  ["documents", "客戶及職位文件"],
-  ["manage", "客戶管理"],
+  ["today", uiText("今日工作台")],
+  ["portfolio", uiText("客戶與職位")],
+  ["talents", uiText("人才名冊")],
+  ["interviews", uiText("面試紀錄")],
+  ["work", uiText("待辦跟進")],
+  ["assistant", uiText("招聘助理")],
+  ["report", uiText("招聘報表")],
+  ["documents", uiText("客戶及職位文件")],
+  ["manage", uiText("客戶管理")],
 ];
 function OrganizationPicker({ profiles, active }) {
   if (!profiles.length) return null;
   return (
     <label className="org-picker">
-      所屬機構
+      {uiText("所屬機構")}
       <select
         value={active}
         onChange={(e) => location.assign("/org/" + e.target.value)}
@@ -46,40 +46,11 @@ function OrganizationPicker({ profiles, active }) {
     </label>
   );
 }
-function TalentList() {
-  const result = useData("people");
+function Brand() {
   return (
     <>
-      <h1>人才名冊</h1>
-      {result.data ? (
-        <>
-          <p>{result.data.length} 位可見人才</p>
-          <ul className="rows">
-            {result.data.map((p) => (
-              <li key={p.id}>
-                {p.headline || p.background ? (
-                  <details>
-                    <summary>
-                      {p.name}
-                      {p.headline && <small>{p.headline}</small>}
-                    </summary>
-                    <p style={{ whiteSpace: "pre-line" }}>
-                      {p.background || p.headline}
-                    </p>
-                  </details>
-                ) : (
-                  p.name
-                )}
-              </li>
-            ))}
-          </ul>
-          {!result.data.length && (
-            <p>此機構暫無可見人才。可從職位頁新增候選人。</p>
-          )}
-        </>
-      ) : (
-        <ErrorOrLoading result={result} />
-      )}
+      <img src="/brand/talent-os.png" width="42" height="42" alt="" />
+      <span>Talent OS</span>
     </>
   );
 }
@@ -87,26 +58,27 @@ function Login({ onLogin, picker }) {
   return (
     <main className="sign">
       <div className="brand">
-        <i /> Talent OS
+        <Brand />
       </div>
-      <h1>登入招聘工作區</h1>
+      <h1>{uiText("登入招聘工作區")}</h1>
+      <LanguagePicker />
       {picker}
       <Form
-        submit="登入"
+        submit={uiText("登入")}
         run={async (d) => {
           await api("", {}, { action: "login", ...d });
           onLogin();
         }}
       >
         <Field
-          label="帳戶"
+          label={uiText("帳戶")}
           name="user"
           autoComplete="username"
           required
           autoFocus
         />
         <Field
-          label="密碼"
+          label={uiText("密碼")}
           name="password"
           type="password"
           autoComplete="current-password"
@@ -134,7 +106,12 @@ export default function Workspace({ profiles = [], active = "" }) {
     session();
   }, []);
   if (error) return <Note error>{error}</Note>;
-  if (me === undefined) return <p className="loading">載入工作區…</p>;
+  if (me === undefined)
+    return (
+      <p className="loading" aria-busy="true">
+        Talent OS…
+      </p>
+    );
   if (!me) return <Login onLogin={session} picker={picker} />;
   const view = q.view || "portfolio",
     area =
@@ -145,14 +122,16 @@ export default function Workspace({ profiles = [], active = "" }) {
           : "portfolio";
   return (
     <div className="shell">
-      <aside>
+      <a className="skip-link" href="#main-content">
+        {uiText("跳至主要內容")}
+      </a>
+      <aside className="sidebar">
         <a className="brand" href={active ? "/org/" + active : "/"}>
-          <i />
-          Talent OS
+          <Brand />
         </a>
         <span className="edition">Community Edition</span>
         {picker}
-        <nav aria-label="主要導覽">
+        <nav aria-label={uiText("主要導覽")}>
           {nav.map(([v, l]) => (
             <Link
               key={v}
@@ -164,30 +143,50 @@ export default function Workspace({ profiles = [], active = "" }) {
             </Link>
           ))}
         </nav>
+        <LanguagePicker />
         <div className="identity">
           <strong>{me.name}</strong>
           <button
             className="plain"
             onClick={async () => {
               await api("", {}, { action: "logout" });
-              location.replace(location.pathname);
+              window.history.replaceState(null, "", location.pathname);
+              setQ({});
+              setMe(null);
             }}
           >
-            登出
+            {uiText("登出")}
           </button>
         </div>
       </aside>
-      <main className="desk">
+      <main id="main-content" className="desk" tabIndex={-1}>
         <header className="top">
-          <span>招聘工作區</span>
-          <span>香港時間</span>
+          <span>
+            {profiles.find((p) => p.id === active)?.name ||
+              uiText("招聘工作區")}
+          </span>
+          <time>
+            {new Intl.DateTimeFormat(language() === "en" ? "en-HK" : "zh-HK", {
+              timeZone: "Asia/Hong_Kong",
+              month: "long",
+              day: "numeric",
+              weekday: "long",
+            }).format(new Date())}{" "}
+            {uiText("· 香港")}
+          </time>
         </header>
-        {view === "documents" ? (
+        {view === "today" ? (
+          <Today q={q} />
+        ) : view === "interviews" ? (
+          <Interviews q={q} />
+        ) : view === "assistant" ? (
+          <Assistant q={q} />
+        ) : view === "documents" ? (
           <Documents />
         ) : view === "talents" ? (
-          <TalentList />
+          <Talents q={q} />
         ) : view === "opening" ? (
-          <Opening id={q.id} />
+          <Opening id={q.id} initialTab={q.tab} />
         ) : view === "manage" ? (
           <Management me={me} />
         ) : view === "work" ? (

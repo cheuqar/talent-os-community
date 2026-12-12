@@ -54,7 +54,14 @@ try {
       "-c",
       "tests/playwright.config.mjs",
     ],
-    { stdio: "inherit", env: { ...process.env, TALENT_TEST_URL: base } },
+    {
+      stdio: "inherit",
+      env: {
+        ...process.env,
+        TALENT_TEST_URL: base,
+        TALENT_TEST_WORKSPACE: workspace,
+      },
+    },
   );
   const [code] = await once(runner, "exit");
   process.exitCode = code ?? 1;

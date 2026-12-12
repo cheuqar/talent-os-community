@@ -37,7 +37,19 @@ test("profiles preserve an existing directory and isolate people and sessions", 
         0,
       );
       assert.notEqual(first.cookie, second.cookie);
+      assert.throws(() => organizationSession(null), { status: 400 });
       assert.throws(() => organizationSession("original"), /找不到/);
+      writeFileSync(
+        "data/original/organizations.json",
+        JSON.stringify([
+          { id: "north", name: "North", workspace: "shared" },
+          { id: "south", name: "South", workspace: "SHARED" },
+        ]),
+      );
+      assert.throws(
+        () => organizationSession("south"),
+        /Invalid organization registry/,
+      );
     } finally {
       first.db.close();
       second.db.close();

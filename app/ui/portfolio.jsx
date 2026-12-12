@@ -1,4 +1,5 @@
 "use client";
+import { t as uiText, quantity } from "./i18n.js";
 import { useState } from "react";
 import Handover from "./handover";
 import {
@@ -31,22 +32,22 @@ function Filter({ q }) {
         />
       ))}
       <Field
-        label="搜尋客戶或職位"
+        label={uiText("搜尋客戶或職位")}
         name="q"
         defaultValue={q.q}
-        placeholder="職位、客戶或參考編號"
+        placeholder={uiText("職位、客戶或參考編號")}
       />
       <Select
-        label="顯示範圍"
+        label={uiText("顯示範圍")}
         name="archive"
         defaultValue={q.archive || ""}
         options={[
-          ["", "目前職位"],
-          ["only", "已封存"],
-          ["all", "包括已封存"],
+          ["", uiText("目前職位")],
+          ["only", uiText("已封存")],
+          ["all", uiText("包括已封存")],
         ]}
       />
-      <button className="light">搜尋</button>
+      <button className="light">{uiText("搜尋")}</button>
     </form>
   );
 }
@@ -77,7 +78,7 @@ export function Portfolio({ q, me }) {
   return (
     <>
       <div className="crumb">
-        <Link view="portfolio">客戶與職位</Link>
+        <Link view="portfolio">{uiText("客戶與職位")}</Link>
         {meta?.parent && (
           <>
             {" "}
@@ -91,16 +92,21 @@ export function Portfolio({ q, me }) {
       </div>
       <div className="title">
         <h1>
-          {meta?.name || (client ? "客戶" : batch ? "招聘批次" : "客戶與職位")}
+          {meta?.name ||
+            (client
+              ? uiText("客戶")
+              : batch
+                ? uiText("招聘批次")
+                : uiText("客戶與職位"))}
         </h1>
         {!client && !batch && me.admin === 1 && (
           <Link className="button" view="manage">
-            新增客戶
+            {uiText("新增客戶")}
           </Link>
         )}
         {client && meta?.canWrite && (
           <Link className="button" view="intake" params={{ client }}>
-            新增職位
+            {uiText("新增職位")}
           </Link>
         )}
         {batch && meta?.canWrite && meta?.client && (
@@ -109,21 +115,31 @@ export function Portfolio({ q, me }) {
             view="intake"
             params={{ client: meta.client, batch }}
           >
-            新增職位
+            {uiText("新增職位")}
           </Link>
         )}
       </div>
       {parent.error && <Note error>{parent.error}</Note>}
       {meta?.brief && <p>{meta.brief}</p>}
-      {meta?.coordinator && <p>客戶聯絡人 · {meta.coordinator}</p>}
-      {meta?.deadline && <p>目標日期 · {meta.deadline}</p>}
+      {meta?.coordinator && (
+        <p>
+          {uiText("客戶聯絡人 ·")}
+          {meta.coordinator}
+        </p>
+      )}
+      {meta?.deadline && (
+        <p>
+          {uiText("目標日期 ·")}
+          {meta.deadline}
+        </p>
+      )}
       {batch && meta?.canWrite && meta.client && meta.status === "active" && (
         <Attach batch={batch} client={meta.client} name={meta.name} />
       )}
       {!client && !batch && <Filter q={q} />}
       {!client && !batch && dir.data && (
         <section>
-          <h2>客戶組合</h2>
+          <h2>{uiText("客戶組合")}</h2>
           <div className="clientlist">
             {dir.data.clients.map((c) => (
               <Link key={c.id} view="client" params={{ id: c.id }}>
@@ -133,14 +149,15 @@ export function Portfolio({ q, me }) {
                 <span>
                   <strong>{c.name}</strong>
                   <small>
-                    {c.ref} · {c.batchCount} 個批次 · {c.totals.openings} 個職位
+                    {c.ref} · {quantity(c.batchCount, "batch")} ·{" "}
+                    {quantity(c.totals.openings, "opening")}
                   </small>
                 </span>
-                <b>查看客戶</b>
+                <b>{uiText("查看客戶")}</b>
               </Link>
             ))}
             {!dir.data.clients.length && (
-              <p>暫無可見客戶。已獲授權的職位會列於下方。</p>
+              <p>{uiText("暫無可見客戶。已獲授權的職位會列於下方。")}</p>
             )}
           </div>
           <div className="actions">
@@ -149,7 +166,7 @@ export function Portfolio({ q, me }) {
                 view="portfolio"
                 params={{ ...q, clientPage: dir.data.page - 1 }}
               >
-                上一頁客戶
+                {uiText("上一頁客戶")}
               </Link>
             )}
             {dir.data.page * dir.data.size < dir.data.total && (
@@ -157,7 +174,7 @@ export function Portfolio({ q, me }) {
                 view="portfolio"
                 params={{ ...q, clientPage: dir.data.page + 1 }}
               >
-                下一頁客戶
+                {uiText("下一頁客戶")}
               </Link>
             )}
           </div>
@@ -165,23 +182,23 @@ export function Portfolio({ q, me }) {
       )}
       {meta?.canWrite && client && (
         <details>
-          <summary>新增招聘批次</summary>
+          <summary>{uiText("新增招聘批次")}</summary>
           <Form
-            submit="建立批次"
+            submit={uiText("建立批次")}
             run={async (d, id) =>
               to("batch", { id: (await send("batch", client, d, id)).id })
             }
           >
-            <Field label="批次名稱" name="name" required />
-            <Field label="客戶參考編號" name="ref" />
-            <Field label="共同招聘要求" name="brief" />
-            <Field label="客戶聯絡人" name="coordinator" />
-            <Field label="目標日期" name="deadline" type="date" />
+            <Field label={uiText("批次名稱")} name="name" required />
+            <Field label={uiText("客戶參考編號")} name="ref" />
+            <Field label={uiText("共同招聘要求")} name="brief" />
+            <Field label={uiText("客戶聯絡人")} name="coordinator" />
+            <Field label={uiText("目標日期")} name="deadline" type="date" />
           </Form>
         </details>
       )}
       <section>
-        <h2>可見職位的席位分佈</h2>
+        <h2>{uiText("可見職位的席位分佈")}</h2>
         <Metrics r={r?.totals} />
       </section>
       {(client || batch) && <Filter q={q} />}
@@ -190,7 +207,7 @@ export function Portfolio({ q, me }) {
       ) : (
         <>
           <p className="caption">
-            {r.total} 個職位 · {r.groups} 個工作組別
+            {quantity(r.total, "opening")} · {quantity(r.groups, "group")}
           </p>
           {Object.entries(groups).map(([key, rows]) => (
             <section key={key}>
@@ -203,7 +220,7 @@ export function Portfolio({ q, me }) {
                     {rows[0].batch.name}
                   </Link>
                 ) : (
-                  "獨立職位"
+                  uiText("獨立職位")
                 )}
               </h2>
               <OpeningTable rows={rows} />
@@ -215,14 +232,14 @@ export function Portfolio({ q, me }) {
               rows={r.rows.filter((x) => x.canWrite)}
             />
           )}{" "}
-          {!r.total && <p>此範圍內沒有相符的職位。</p>}
+          {!r.total && <p>{uiText("此範圍內沒有相符的職位。")}</p>}
           <div className="actions">
             {r.page > 1 && (
               <Link
                 view={q.view || "portfolio"}
                 params={{ ...q, page: r.page - 1 }}
               >
-                上一頁
+                {uiText("上一頁")}
               </Link>
             )}
             {r.page * r.size < r.total && (
@@ -230,7 +247,7 @@ export function Portfolio({ q, me }) {
                 view={q.view || "portfolio"}
                 params={{ ...q, page: r.page + 1 }}
               >
-                下一頁
+                {uiText("下一頁")}
               </Link>
             )}
           </div>
@@ -238,7 +255,7 @@ export function Portfolio({ q, me }) {
       )}
       {(batch || client) && meta?.canWrite && (
         <details>
-          <summary>{batch ? "批次操作" : "客戶操作"}</summary>
+          <summary>{batch ? uiText("批次操作") : uiText("客戶操作")}</summary>
           <button
             className="light"
             onClick={async () => {
@@ -256,7 +273,7 @@ export function Portfolio({ q, me }) {
               }
             }}
           >
-            預覽受影響職位
+            {uiText("預覽受影響職位")}
           </button>
           <Note error>{problem}</Note>
           {preview && (
@@ -269,7 +286,7 @@ export function Portfolio({ q, me }) {
                 ))}
               </ul>
               <Form
-                submit="確認執行"
+                submit={uiText("確認執行")}
                 run={async (d, id) => {
                   await send(
                     batch ? "container" : "clientContainer",
@@ -286,17 +303,17 @@ export function Portfolio({ q, me }) {
                 }}
               >
                 <Select
-                  label="操作"
+                  label={uiText("操作")}
                   name="action"
                   options={[
-                    ["pause", "暫停組內招聘"],
-                    ["complete", "完成招聘"],
-                    ["archive", "封存記錄"],
+                    ["pause", uiText("暫停組內招聘")],
+                    ["complete", uiText("完成招聘")],
+                    ["archive", uiText("封存記錄")],
                   ]}
                 />
-                <Field label="原因" name="reason" required />
+                <Field label={uiText("原因")} name="reason" required />
                 <Field
-                  label="保留尚待完成的跟進及負責人"
+                  label={uiText("保留尚待完成的跟進及負責人")}
                   type="checkbox"
                   name="keepTasks"
                 />
@@ -318,19 +335,19 @@ function Attach({ batch, client, name }) {
   const item = items.find((x) => x.id === selected);
   return (
     <details>
-      <summary>加入已有職位</summary>
+      <summary>{uiText("加入已有職位")}</summary>
       <Select
-        label="選擇職位"
+        label={uiText("選擇職位")}
         value={selected}
         onChange={(e) => {
           setSelected(e.target.value);
           setPreview(false);
         }}
         options={[
-          ["", "請選擇"],
+          ["", uiText("請選擇")],
           ...items.map((o) => [
             o.id,
-            o.title + " · " + (o.ref || "無客戶編號"),
+            o.title + " · " + (o.ref || uiText("無客戶編號")),
           ]),
         ]}
       />
@@ -339,15 +356,15 @@ function Attach({ batch, client, name }) {
         disabled={!item}
         onClick={() => setPreview(true)}
       >
-        預覽調動
+        {uiText("預覽調動")}
       </button>
       {item && preview && (
         <>
           <p>
-            {item.title} · {item.batch?.name || "獨立職位"} → {name}
+            {item.title} · {item.batch?.name || uiText("獨立職位")} → {name}
           </p>
           <Form
-            submit="確認加入批次"
+            submit={uiText("確認加入批次")}
             run={async (d, id) => {
               await send(
                 "membership",
@@ -359,7 +376,7 @@ function Attach({ batch, client, name }) {
               location.reload();
             }}
           >
-            <Field label="原因" name="reason" required />
+            <Field label={uiText("原因")} name="reason" required />
           </Form>
         </>
       )}
@@ -413,20 +430,20 @@ export function Management({ me }) {
   const size = 10;
   return (
     <>
-      <h1>客戶管理</h1>
+      <h1>{uiText("客戶管理")}</h1>
       {!!me.admin && (
         <details open={!r.data?.clients.length}>
-          <summary>新增客戶</summary>
+          <summary>{uiText("新增客戶")}</summary>
           <Form
-            submit="建立客戶"
+            submit={uiText("建立客戶")}
             run={async (d, id) =>
               to("client", {
                 id: (await send("client", "workspace", d, id)).id,
               })
             }
           >
-            <Field name="name" label="客戶名稱" required />
-            <Field name="ref" label="客戶參考編號" />
+            <Field name="name" label={uiText("客戶名稱")} required />
+            <Field name="ref" label={uiText("客戶參考編號")} />
           </Form>
         </details>
       )}
@@ -435,14 +452,14 @@ export function Management({ me }) {
       ) : (
         <>
           <Field
-            label="搜尋可管理的客戶或批次"
+            label={uiText("搜尋可管理的客戶或批次")}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
               setPage(0);
             }}
           />
-          <h2>可管理的客戶</h2>
+          <h2>{uiText("可管理的客戶")}</h2>
           <ul className="rows">
             {clients.slice(page * size, (page + 1) * size).map((c) => (
               <li key={c.id}>
@@ -452,26 +469,28 @@ export function Management({ me }) {
               </li>
             ))}
           </ul>
-          <h2>可管理的批次</h2>
+          <h2>{uiText("可管理的批次")}</h2>
           <ul className="rows">
             {batches.slice(page * size, (page + 1) * size).map((b) => (
               <li key={b.id}>
                 <Link view="batch" params={{ id: b.id }}>
                   {labels.jobs.get(b.id)}
                 </Link>
-                <span>{b.status === "active" ? "進行中" : txt[b.status]}</span>
+                <span>
+                  {b.status === "active" ? uiText("進行中") : txt[b.status]}
+                </span>
               </li>
             ))}
           </ul>
           <div className="actions">
             {page > 0 && (
               <button className="light" onClick={() => setPage(page - 1)}>
-                上一頁
+                {uiText("上一頁")}
               </button>
             )}
             {(page + 1) * size < Math.max(clients.length, batches.length) && (
               <button className="light" onClick={() => setPage(page + 1)}>
-                下一頁
+                {uiText("下一頁")}
               </button>
             )}
           </div>
@@ -545,13 +564,13 @@ export function Intake({ q, me }) {
     <>
       <div className="crumb">
         <Link view="client" params={{ id: q.client }}>
-          {parent.data?.name || "客戶"}
+          {parent.data?.name || uiText("客戶")}
         </Link>{" "}
-        / 職位接單
+        {uiText("/ 職位接單")}
       </div>
-      <h1>新增職位</h1>
+      <h1>{uiText("新增職位")}</h1>
       {parent.data && !parent.data.canWrite && (
-        <p>提交後，你可管理本次建立的職位。</p>
+        <p>{uiText("提交後，你可管理本次建立的職位。")}</p>
       )}
       <form onSubmit={submit}>
         {lines.map((x, i) => {
@@ -559,35 +578,40 @@ export function Intake({ q, me }) {
             edit = (k, v) => update(i, { [k]: v });
           return (
             <fieldset key={x.line}>
-              <legend>職位 {i + 1}</legend>
+              <legend>
+                {uiText("職位")}
+                {i + 1}
+              </legend>
               <div className="fields">
                 <Field
-                  label="納入本次接單"
+                  label={uiText("納入本次接單")}
                   type="checkbox"
                   checked={x.selected}
                   onChange={(e) => edit("selected", e.target.checked)}
                 />
                 <Field
-                  label="職位名稱"
+                  label={uiText("職位名稱")}
                   value={x.title}
                   onChange={(e) => edit("title", e.target.value)}
                 />
                 <Field
-                  label="客戶職位編號"
+                  label={uiText("客戶職位編號")}
                   value={x.ref}
                   onChange={(e) => edit("ref", e.target.value)}
                 />
                 <Select
-                  label="招聘批次"
+                  label={uiText("招聘批次")}
                   value={x.batch}
                   onChange={(e) => edit("batch", e.target.value)}
                   options={[
-                    ...(parent.data?.canWrite ? [["", "獨立職位"]] : []),
+                    ...(parent.data?.canWrite
+                      ? [["", uiText("獨立職位")]]
+                      : []),
                     ...batches.map((b) => [b.id, b.name]),
                   ]}
                 />
                 <Select
-                  label="目標類別"
+                  label={uiText("目標類別")}
                   value={x.mode}
                   onChange={(e) => edit("mode", e.target.value)}
                   options={["fixed", "unknown", "rolling"].map((m) => [
@@ -597,7 +621,7 @@ export function Intake({ q, me }) {
                 />
                 {x.mode === "fixed" && (
                   <Field
-                    label="授權席位"
+                    label={uiText("授權席位")}
                     type="number"
                     min="1"
                     value={x.target}
@@ -605,7 +629,7 @@ export function Intake({ q, me }) {
                   />
                 )}
                 <Select
-                  label="負責人"
+                  label={uiText("負責人")}
                   value={x.owner}
                   onChange={(e) => edit("owner", e.target.value)}
                   options={(
@@ -616,23 +640,23 @@ export function Intake({ q, me }) {
                     .map((u) => [u.id, u.name])}
                 />
                 <Field
-                  label="下一步"
+                  label={uiText("下一步")}
                   value={x.nextAction}
                   onChange={(e) => edit("nextAction", e.target.value)}
                 />
                 <Field
-                  label="限期"
+                  label={uiText("限期")}
                   type="date"
                   value={x.deadline}
                   onChange={(e) => edit("deadline", e.target.value)}
                 />
                 <Field
-                  label="職位要求"
+                  label={uiText("職位要求")}
                   value={x.brief || ""}
                   onChange={(e) => edit("brief", e.target.value)}
                 />
                 <Field
-                  label="保密職位，只授權建立者管理"
+                  label={uiText("保密職位，只授權建立者管理")}
                   type="checkbox"
                   checked={!!x.restricted}
                   onChange={(e) => edit("restricted", e.target.checked)}
@@ -640,21 +664,23 @@ export function Intake({ q, me }) {
               </div>
               {x.ref && (
                 <details>
-                  <summary>處理相同客戶職位編號</summary>
-                  <p>選擇相同客戶職位編號的記錄，或確認另建職位。</p>
+                  <summary>{uiText("處理相同客戶職位編號")}</summary>
+                  <p>
+                    {uiText("選擇相同客戶職位編號的記錄，或確認另建職位。")}
+                  </p>
                   <Select
-                    label="連結至已有職位"
+                    label={uiText("連結至已有職位")}
                     value={x.link || ""}
                     onChange={(e) => edit("link", e.target.value)}
                     options={[
-                      ["", "選擇職位"],
+                      ["", uiText("選擇職位")],
                       ...(choices.data?.openings || [])
                         .filter((o) => o.ref === x.ref)
                         .map((o) => [o.id, o.title + " · " + o.ref]),
                     ]}
                   />
                   <Field
-                    label="確認另建職位"
+                    label={uiText("確認另建職位")}
                     type="checkbox"
                     checked={!!x.createSeparate}
                     onChange={(e) => edit("createSeparate", e.target.checked)}
@@ -665,12 +691,12 @@ export function Intake({ q, me }) {
                 <Note error={!!result.message}>
                   {result.message ||
                     {
-                      created: preview ? "將會建立" : "已建立",
-                      linked: preview ? "將會連結" : "已連結",
+                      created: preview ? uiText("將會建立") : uiText("已建立"),
+                      linked: preview ? uiText("將會連結") : uiText("已連結"),
                     }[result.outcome]}{" "}
                   {result.id && (
                     <Link view="opening" params={{ id: result.id }}>
-                      開啟職位
+                      {uiText("開啟職位")}
                     </Link>
                   )}
                 </Note>
@@ -688,10 +714,10 @@ export function Intake({ q, me }) {
               setResults(null);
             }}
           >
-            加入另一職位
+            {uiText("加入另一職位")}
           </button>
           <button disabled={busy || !lines.some((x) => x.selected)}>
-            {preview ? "確認提交已選項目" : "預覽接單"}
+            {preview ? uiText("確認提交已選項目") : uiText("預覽接單")}
           </button>
         </div>
         <Note error>{error}</Note>
@@ -715,10 +741,10 @@ export function Work({ me, q }) {
   const rows = r.data?.filter((t) => !mine || t.owner === me.id);
   return (
     <>
-      <h1>待辦跟進</h1>
+      <h1>{uiText("待辦跟進")}</h1>
       <Field
         type="checkbox"
-        label="只顯示我負責的跟進"
+        label={uiText("只顯示我負責的跟進")}
         checked={mine}
         onChange={(e) => to("work", e.target.checked ? { mine: "1" } : {})}
       />
@@ -733,17 +759,21 @@ export function Work({ me, q }) {
                   view="followup"
                   params={{ id: t.opening, task: t.id, mine: q.mine }}
                 >
-                  {t.candidate} · {txt[t.party]}跟進
+                  {t.candidate} · {txt[t.party]}
+                  {uiText("跟進")}
                 </Link>
                 <small>{taskContext(t)}</small>
                 <small>
-                  聯絡對象 · {t.contact}　負責人 · {t.ownerName}
+                  {uiText("聯絡對象 · ")}
+                  {t.contact}
+                  {uiText("　負責人 ·")}
+                  {t.ownerName}
                 </small>
               </span>
               <time>{t.due}</time>
             </li>
           ))}
-          {!rows.length && <li>沒有待辦跟進。</li>}
+          {!rows.length && <li>{uiText("沒有待辦跟進。")}</li>}
         </ul>
       )}
     </>
@@ -763,36 +793,45 @@ export function Followup({ q }) {
     <>
       <div className="crumb">
         <Link view="work" params={back}>
-          返回待辦跟進
+          {uiText("返回待辦跟進")}
         </Link>
       </div>
       <h1>
-        {t.candidate} · {txt[t.party]}跟進
+        {t.candidate} · {txt[t.party]}
+        {uiText("跟進")}
       </h1>
       <p>{taskContext(t)}</p>
       <p>
-        聯絡對象 · {t.contact}　負責人 · {t.ownerName}
+        {uiText("聯絡對象 · ")}
+        {t.contact}
+        {uiText("　負責人 ·")}
+        {t.ownerName}
       </p>
       <p>
-        跟進日期 · {t.due}　申請第 {t.cycle} 輪 · {txt[t.placementStatus]}
+        {uiText("跟進日期 · ")}
+        {t.due}
+        {uiText("　申請第")}
+        {t.cycle}
+        {uiText(" 輪 ·")}
+        {txt[t.placementStatus]}
       </p>
       {t.done ? (
-        <Note>已完成跟進。</Note>
+        <Note>{uiText("已完成跟進。")}</Note>
       ) : (
         t.canWrite && (
           <>
             <Form
-              submit="完成跟進並返回"
+              submit={uiText("完成跟進並返回")}
               run={commit}
               onConflict={() => refresh((v) => v + 1)}
             />
             <Form
-              submit="儲存新日期並返回"
+              submit={uiText("儲存新日期並返回")}
               run={commit}
               onConflict={() => refresh((v) => v + 1)}
             >
               <Field
-                label="新跟進日期"
+                label={uiText("新跟進日期")}
                 name="date"
                 defaultValue={t.due}
                 type="date"
@@ -803,7 +842,7 @@ export function Followup({ q }) {
         )
       )}
       <Link view="opening" params={{ id: t.opening }}>
-        查看職位
+        {uiText("查看職位")}
       </Link>
     </>
   );
@@ -832,31 +871,31 @@ export function Reports({ q }) {
   );
   return (
     <>
-      <h1>招聘報表</h1>
+      <h1>{uiText("招聘報表")}</h1>
       <form className="filters">
         <input type="hidden" name="view" value="report" />
         <Field
-          label="開始日期（包括）"
+          label={uiText("開始日期（包括）")}
           type="date"
           name="from"
           defaultValue={params.from}
           required
         />
         <Field
-          label="結束日期（不包括）"
+          label={uiText("結束日期（不包括）")}
           type="date"
           name="until"
           defaultValue={params.until}
           required
         />
         <Field
-          label="按當時已知資料（香港時間）"
+          label={uiText("按當時已知資料（香港時間）")}
           name="known"
           type="datetime-local"
           defaultValue={q.known}
         />
         <Select
-          label="客戶"
+          label={uiText("客戶")}
           name="client"
           value={selectedClient}
           onChange={(e) => {
@@ -864,7 +903,7 @@ export function Reports({ q }) {
             selectBatch("");
           }}
           options={[
-            ["", "所有可見客戶"],
+            ["", uiText("所有可見客戶")],
             ...(options.data?.clients || []).map((c) => [
               c.id,
               labels.accounts.get(c.id),
@@ -872,30 +911,32 @@ export function Reports({ q }) {
           ]}
         />
         <Select
-          label="招聘批次"
+          label={uiText("招聘批次")}
           name="batch"
           value={selectedBatch}
           onChange={(e) => selectBatch(e.target.value)}
           options={[
-            ["", "所有可見批次及獨立職位"],
+            ["", uiText("所有可見批次及獨立職位")],
             ...(options.data?.batches || []).map((b) => [
               b.id,
               labels.jobs.get(b.id),
             ]),
           ]}
         />
-        <button>檢視報表</button>
+        <button>{uiText("檢視報表")}</button>
       </form>
       {!r.data ? (
         <ErrorOrLoading result={r} />
       ) : (
         <>
-          <h2>期末席位</h2>
+          <h2>{uiText("期末席位")}</h2>
           <Metrics r={r.data.totals} />
           <p className="caption">
-            香港時間 {time(r.data.close)} · {r.data.rows.length} 個可見職位
+            {uiText("香港時間 ")}
+            {time(r.data.close)} · {r.data.rows.length}
+            {uiText(" 個可見職位")}
             {r.data.totals.target > 0
-              ? " · 固定席位到職率 " +
+              ? uiText(" · 固定席位到職率 ") +
                 Math.round(
                   (r.data.totals.filled * 100) / r.data.totals.target,
                 ) +
@@ -904,7 +945,7 @@ export function Reports({ q }) {
           </p>
           <OpeningTable rows={r.data.rows} />
           <details>
-            <summary>核對期末席位及安置記錄</summary>
+            <summary>{uiText("核對期末席位及安置記錄")}</summary>
             {r.data.rows.map((row) => (
               <section key={row.id}>
                 <h3>{row.title}</h3>
@@ -919,7 +960,9 @@ export function Reports({ q }) {
               </section>
             ))}
           </details>
-          <h2>期間實際到職 · {r.data.starts.length}</h2>
+          <h2>
+            {uiText("期間實際到職 ·")} {r.data.starts.length}
+          </h2>
           <ul className="rows">
             {r.data.starts.map((s) => (
               <li key={s.id}>
@@ -928,7 +971,8 @@ export function Reports({ q }) {
                     {s.title}
                   </Link>
                   <small>
-                    {s.id} · {txt[s.mode]} · {s.batch?.name || "獨立職位"}
+                    {s.id} · {txt[s.mode]} ·{" "}
+                    {s.batch?.name || uiText("獨立職位")}
                   </small>
                 </span>
                 <time>{time(s.actual)}</time>

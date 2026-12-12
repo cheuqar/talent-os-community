@@ -11,6 +11,21 @@ export default defineConfig({
   ),
   use: {
     baseURL: process.env.TALENT_TEST_URL,
+    storageState: {
+      cookies: [
+        {
+          name: "talent_language",
+          value: "zh-HK",
+          domain: "127.0.0.1",
+          path: "/",
+          expires: -1,
+          httpOnly: false,
+          secure: false,
+          sameSite: "Lax",
+        },
+      ],
+      origins: [],
+    },
     timezoneId: "Asia/Hong_Kong",
     viewport: { width: 1360, height: 900 },
   },

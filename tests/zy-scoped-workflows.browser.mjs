@@ -1,5 +1,6 @@
+import { browserWorkspace } from "./browser-workspace.mjs";
 import { test, expect } from "@playwright/test";
-import { connect, addUser, uid } from "../lib/store.mjs";
+import { addUser, uid } from "../lib/store.mjs";
 import { grant } from "../lib/scope.mjs";
 import { command } from "../lib/commands.mjs";
 import { history, project } from "../lib/timeline.mjs";
@@ -18,7 +19,7 @@ let manager,
   cancelledRole,
   lab;
 test.beforeAll(() => {
-  const db = connect();
+  const db = browserWorkspace();
   const write = (op, target, payload) =>
     command(db, "lead", {
       id: uid("cmd"),
@@ -144,7 +145,7 @@ test("label, read and manage return separate HTTP fields; delegated intake commi
     await expect(link(page, "新增職位")).toHaveCount(0);
     await expect(page.locator("body")).not.toContainText("Private batch brief");
   }
-  const db = connect();
+  const db = browserWorkspace();
   grant(db, reader, "client", client, "read");
   db.close();
   expect((await api(page, "client", { id: client })).canWrite).toBe(false);
@@ -156,6 +157,9 @@ test("label, read and manage return separate HTTP fields; delegated intake commi
     page.getByText("Private batch brief", { exact: true }),
   ).toBeVisible();
   await button(page, "登出").click();
+  await expect(
+    page.getByRole("heading", { name: "登入招聘工作區" }),
+  ).toBeVisible();
   await login(page, manager);
   await page.goto("/?" + new URLSearchParams({ view: "batch", id: batch }));
   await link(page, "新增職位").click();
@@ -259,7 +263,7 @@ test("a released placement is selectable as replacement while unused retired sea
   await expect(
     page.getByText("聘書 v1 · 已接受", { exact: true }),
   ).toBeVisible();
-  const db = connect(),
+  const db = browserWorkspace(),
     s = () => project(history(db, lab)),
     write = (op, payload) =>
       command(db, "lead", {
@@ -393,6 +397,9 @@ test("same-day follow-ups open the selected candidate and party, reschedule or c
     ).status(),
   ).toBe(403);
   await button(page, "登出").click();
+  await expect(
+    page.getByRole("heading", { name: "登入招聘工作區" }),
+  ).toBeVisible();
   await login(page, "lead", "NorthPier-demo");
   await link(page, "待辦跟進").click();
   await expect(

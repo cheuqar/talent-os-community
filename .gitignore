@@ -11,3 +11,8 @@ backups/
 *.sqlite*
 *.pem
 *.key
+
+playwright-report/
+test-results/
+__pycache__/
+.venv/
