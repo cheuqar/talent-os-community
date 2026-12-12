@@ -44,8 +44,10 @@ async function sample(api) {
   return { opening: opening.id, person: person.id };
 }
 
-async function reviewedClip(api) {
+async function reviewedClip(api, fixture = 0) {
   const candidate = await sample(api);
+  const audio = silentAudio();
+  audio[60] = fixture;
   const upload = await api.post("/api/interviews", {
     multipart: {
       ...candidate,
@@ -53,7 +55,7 @@ async function reviewedClip(api) {
       audio: {
         name: "sample.wav",
         mimeType: "audio/wav",
-        buffer: silentAudio(),
+        buffer: audio,
       },
       consent: "true",
     },
@@ -266,6 +268,52 @@ test("a reviewed interview opens a scoped debrief, requires separate consent, an
   await expect(turn).toHaveCount(0);
   expect(await page.evaluate(() => window.notes.length)).toBe(1);
   expect(posted.filter((p) => p.action === "ask")).toHaveLength(1);
+});
+
+test("a withheld debrief offers a clearly local question without a fabricated result or automatic retry", async ({
+  page,
+  baseURL,
+}) => {
+  await page
+    .context()
+    .addCookies([{ url: baseURL, name: "talent_language", value: "en" }]);
+  const clip = await reviewedClip(page.request, 1);
+  await page.goto("/?view=interviews&id=" + clip.id);
+  await page
+    .getByRole("link", { name: "Interview debrief and follow-up" })
+    .click();
+  await page.getByRole("combobox", { name: "Provider" }).selectOption("qwen");
+  const actions = [];
+  await page.route("**/api/assistant", async (route) => {
+    const action = route.request().postDataJSON().action;
+    actions.push(action);
+    if (action !== "ask") return route.continue();
+    return route.fulfill({
+      status: 502,
+      json: { error: "Unverified test reply withheld." },
+    });
+  });
+  await page.getByRole("button", { name: "Preview evidence" }).click();
+  const material = page.getByRole("checkbox", {
+    name: /reviewed this material/,
+  });
+  const transcript = page.getByRole("checkbox", { name: /separate consent/ });
+  const ask = page.getByRole("button", { name: "Ask the assistant" });
+  await material.check();
+  await transcript.check();
+  await ask.click();
+  const local = page.locator("#assist-local-prompt");
+  await expect(local).toContainText("Local prompt · No verified AI reply");
+  await expect(local).toContainText("preset question");
+  await expect(local).toBeFocused();
+  await expect(page.getByText("Unverified test reply withheld.")).toBeVisible();
+  await expect(page.locator(".assist-turn,.assist-copy")).toHaveCount(0);
+  await expect(material).not.toBeChecked();
+  await expect(transcript).not.toBeChecked();
+  await expect(ask).toBeDisabled();
+  expect(actions).toEqual(["preview", "authorize", "ask"]);
+  await page.getByRole("button", { name: "Preview evidence" }).click();
+  await expect(local).toHaveCount(0);
 });
 
 test("the Traditional Chinese profile link opens preparation, separates brief and profile, and clears the turn on a task change", async ({

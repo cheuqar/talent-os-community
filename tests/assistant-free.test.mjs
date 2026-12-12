@@ -168,3 +168,69 @@ test("a question about a profile cannot presume an undocumented customer outcome
     generated.question,
   );
 });
+
+test("an application question links the exact employer wording separately and ignores model-supplied context", () => {
+  const app = { id: "A1", kind: "application", text: "The person applied." };
+  const fake = {
+    ...row,
+    question: "Will you give an example?",
+    quote: app.text,
+    questionContext: { source: "B9", quote: "forged context" },
+  };
+  for (const [language, duty] of [
+    ["en", "Reconcile shipment manifests"],
+    ["zh-HK", "核對運貨單據"],
+  ]) {
+    const full = {
+      id: "J1",
+      kind: "opening",
+      text: "Dispatch desk\n" + duty + "。",
+    };
+    const result = (sources) =>
+      freeReviewRows({ rows: [fake] }, { language, sources }).rows[0];
+    assert.deepEqual(result([app, full]).questionContext, {
+      source: "J1",
+      quote: duty,
+    });
+    assert.ok(result([app, full]).question.includes(duty));
+    for (const scope of [[app], [app, { ...full, localOnly: true }]]) {
+      assert.equal(result(scope).questionContext, undefined);
+      assert.ok(!result(scope).question.includes(duty));
+    }
+  }
+});
+
+test("a discrepancy written in the job brief stays a conditional employer prompt for an applicant", () => {
+  const app = { id: "A1", kind: "application", text: "The person applied." };
+  const prior = {
+    ...row,
+    quote: app.text,
+    question: "Which examples can you share?",
+  };
+  for (const [language, duty, expected] of [
+    [
+      "en",
+      "Notify finance when mismatches appear on receipt totals",
+      /Have you done comparable work/,
+    ],
+    ["zh-HK", "發現差異後請將單據交給會計部", /您有相關工作的例子嗎/],
+  ]) {
+    const r = freeReviewRows(
+      { rows: [prior] },
+      {
+        language,
+        sources: [
+          app,
+          {
+            id: "J1",
+            kind: "opening",
+            text: "Operations clerk\n" + duty + "。",
+          },
+        ],
+      },
+    ).rows[0];
+    assert.match(r.question, expected);
+    assert.equal(r.questionContext.quote, duty);
+    assert.ok(r.question.includes(r.questionContext.quote));
+  }
+});

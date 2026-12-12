@@ -30,6 +30,8 @@ Choose **Preview evidence** to see what will leave the workspace. For the intake
 
 Check each observation against its own citation. An opening describes an employer’s requirements. A profile records background information, and the approved interview text records what the speaker said. A candidate’s application confirms that they applied. Details from the brief can guide a question, but they cannot establish someone’s experience. A returned quote must occur in a supplied excerpt for the corresponding person or role. Matching text cannot establish the truth of a claim, identify an uncertain speaker or guarantee the model's interpretation. Treat missing evidence as an open question. Human recruiters own hiring decisions. The assistant cannot advance applications, issue offers, contact people or change records.
 
+When a question about an applicant includes an employer duty, **Role brief for this question** opens the separate source used for that wording. If you choose **Application record only**, the question asks what the application can confirm and which example the person could give. It includes no role excerpt or link.
+
 ## Follow up on a citation
 
 Select **Follow up on A1** beside a cited answer to start a new local preview. The assistant copies the suggested question and the exact quote into editable fields. A follow-up on a candidate includes that excerpt and the role brief. A follow-up on the brief uses only the quoted passage. Other candidates’ evidence and earlier messages stay out of the request.

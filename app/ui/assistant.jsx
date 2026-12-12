@@ -419,8 +419,24 @@ function completedTurn(preview, result, selected, payload) {
     rows: result.rows.map((row) => {
       const { link, pin, kind, section, sectionCount, partial } =
         preview.sources.find((s) => s.id === row.source);
+      const contextSource =
+        row.questionContext &&
+        preview.sources.find(
+          (source) =>
+            source.id === row.questionContext.source &&
+            source.kind === "opening" &&
+            !source.localOnly &&
+            source.text.includes(row.questionContext.quote),
+        );
       return {
         ...row,
+        questionContext: contextSource && {
+          source: contextSource.id,
+          kind: contextSource.kind,
+          link: contextSource.link,
+          section: contextSource.section,
+          sectionCount: contextSource.sectionCount,
+        },
         link,
         pin,
         kind,
@@ -582,6 +598,19 @@ function Conversation({ turns, onFollow, onClear, onExpired, busy, answered }) {
                         )}
                       </strong>
                       <p>{row.question}</p>
+                      {row.questionContext && (
+                        <p className="assist-cue">
+                          <Link
+                            {...row.questionContext.link}
+                            className="assist-cite"
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            {t("追問所用的職位簡介")} ·{" "}
+                            {citation(row.questionContext)} ↗
+                          </Link>
+                        </p>
+                      )}
                       {isInterviewWorkflow(turn.workflow) && (
                         <p className="assist-cue">
                           <strong>{t("聆聽重點")}</strong> · {row.answer}
@@ -712,6 +741,7 @@ export default function Assistant({ q = {} }) {
   const [turns, setTurns] = useState([]);
   const [focus, setFocus] = useState(null);
   const [answered, setAnswered] = useState(false);
+  const [localPrompt, setLocalPrompt] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [interviewConsent, setInterviewConsent] = useState(false);
   const [busy, setBusy] = useState("");
@@ -731,6 +761,7 @@ export default function Assistant({ q = {} }) {
 
   function clear(keepPreview = false) {
     if (!keepPreview) setPreview(null);
+    setLocalPrompt(false);
     setAnswered(false);
     setError("");
     setConfirmed(false);
@@ -881,6 +912,19 @@ export default function Assistant({ q = {} }) {
       );
     } catch (e) {
       if (draft.restoreTurn) setPreview(null);
+      if (
+        debrief &&
+        action === "ask" &&
+        e.status === 502 &&
+        !controller.signal.aborted
+      ) {
+        // A rejected reply remains an error. This static local aid does not
+        // enter the model conversation, clipboard or subsequent requests.
+        setLocalPrompt(true);
+        requestAnimationFrame(() =>
+          document.getElementById("assist-local-prompt")?.focus(),
+        );
+      }
       if ([401, 403, 404, 409].includes(e.status)) resetConversation();
       setError(
         e.name === "AbortError"
@@ -1275,6 +1319,25 @@ export default function Assistant({ q = {} }) {
               </button>
             )}
             <Note error>{error}</Note>
+            {localPrompt && (
+              <div
+                className="assist-question"
+                id="assist-local-prompt"
+                tabIndex={-1}
+              >
+                <strong>{t("本機提示 · 未有可核實的 AI 回覆")}</strong>
+                <p>
+                  {t(
+                    "可否說明你親自負責的部分，以及哪些細節需要向其他人核實？",
+                  )}
+                </p>
+                <small>
+                  {t(
+                    "這是預設的澄清問題。請對照錄音核實分工。系統不會自動重試。",
+                  )}
+                </small>
+              </div>
+            )}
             {!!turns.length && (
               <Conversation
                 {...{ turns, answered }}

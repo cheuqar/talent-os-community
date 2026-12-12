@@ -31,6 +31,10 @@ A result might show **A3 · v2 · 0:07.125** beside “I matched refunds to rece
 
 The model selects an excerpt, a literal topic inside it and a type of question. The app supplies the question wording and listening cue in English or Traditional Chinese. Quotes remain in the source language. A short candidate statement appears in full to preserve qualifications.
 
+One answer can describe several people’s responsibilities. When the model picks separate topics about work and sign-off in the same statement, the app checks each against its own quotation and can combine them into one question with one timestamp. A second person’s role stays visible in the original statement.
+
+If a debrief reply cannot be verified, the error remains visible. **Local prompt** offers a preset clarification question. It adds nothing to your conversation or copied notes. The app will only make another request after you confirm again.
+
 The app checks the excerpt and topic against the same source, including the boundaries of words and numbers. For example, “18 orders” cannot be taken from “218 orders”. If the model substitutes a straight apostrophe for a curly one, the app can recover a unique matching span from that source. It uses the original characters. An ambiguous substitution or a changed figure fails validation.
 
 A lone pronoun cannot anchor a question. For an explicit denial such as “I did not authorize taxi payments”, the assistant can ask which parts were outside the person’s role. This safeguard recognises common English and Chinese phrasing. Check the original statement for indirect wording, sarcasm or a correction in a later turn.

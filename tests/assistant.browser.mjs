@@ -319,3 +319,61 @@ test("a confirmed Qwen turn goes through the assistant API and Pi to the isolate
     turn.getByRole("link", { name: "Open source J1" }),
   ).toHaveAttribute("href", "?view=opening&id=" + opening);
 });
+
+test("an applicant's question opens its role source only when that brief was included", async ({
+  page,
+  baseURL,
+}) => {
+  await page
+    .context()
+    .addCookies([{ url: baseURL, name: "talent_language", value: "zh-HK" }]);
+  expect(
+    (
+      await page.request.post("/api/workspace", {
+        data: { action: "login", user: "lead", password: "NorthPier-demo" },
+      })
+    ).ok(),
+  ).toBe(true);
+  const { openings } = await (await page.request.get("/api/assistant")).json();
+  const opening = openings.find((item) => item.ref === "NPR-102").id;
+  const { people } = await (
+    await page.request.get("/api/assistant?opening=" + opening)
+  ).json();
+  const person = people.find((item) => item.applied && !item.profile).id;
+  await page.goto("/?view=assistant&opening=" + opening + "&person=" + person);
+  await page
+    .getByRole("combobox", { name: "供應商", exact: true })
+    .selectOption("qwen");
+  const ask = async () => {
+    await page
+      .getByRole("button", { name: "預覽本機資料", exact: true })
+      .click();
+    await page.getByRole("checkbox", { name: /我已核對內容/ }).check();
+    await page
+      .getByRole("button", { name: "交給 AI 整理", exact: true })
+      .click();
+    await expect(page.locator(".assist-turn").last()).toBeVisible();
+  };
+  await ask();
+  const roleCitation = page.getByRole("link", { name: /追問所用的職位簡介/ });
+  await expect(roleCitation).toBeVisible();
+  const href = await roleCitation.getAttribute("href");
+  expect(new URL(href, baseURL).searchParams.get("id")).toBe(opening);
+  const [source] = await Promise.all([
+    page.waitForEvent("popup"),
+    roleCitation.click(),
+  ]);
+  await expect(
+    source.getByRole("heading", { name: "Sales associate", exact: true }),
+  ).toBeVisible();
+  await source.close();
+  await page
+    .getByRole("combobox", { name: "資料來源範圍", exact: true })
+    .selectOption("application");
+  await ask();
+  await expect(page.locator(".assist-turn").last()).toContainText(
+    "您有處理過類似工作的例子嗎",
+  );
+  await expect(roleCitation).toHaveCount(0);
+  await expect(page.locator("#assist-J1")).toHaveCount(0);
+});

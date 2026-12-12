@@ -545,6 +545,81 @@ test("pronouns cannot anchor questions and a denied action stays a boundary even
   assert.match(positiveZh.rows[0].question, /按次序/u);
 });
 
+test("distinct checked topics from one answer give one source and a neutral question about responsibility", async (t) => {
+  const english =
+    "I logged the shipment. Our auditor checked the customs documents.";
+  const chinese = "我登記咗維修申請，最後由主管覆核。";
+  const { preview } = fixture(t, [
+    ["candidate", english],
+    ["candidate", chinese],
+  ]);
+  const ask = (language, rows, focus) =>
+    askModel(
+      preview({ language, focus }),
+      {
+        provider: "qwen",
+        model: providerOptions(env).find((p) => p.id === "qwen").models[0],
+      },
+      { env, fetch: async () => stream("qwen", JSON.stringify({ rows })) },
+    );
+  const task = {
+    subject: "A",
+    source: "A2",
+    quote: english,
+    topic: "logged the shipment",
+    focus: "method",
+  };
+  const check = { ...task, topic: "customs documents", focus: "limits" };
+  const zhBoundary = {
+    subject: "A",
+    source: "A3",
+    quote: chinese,
+    topic: "維修申請",
+    focus: "limits",
+  };
+  const zhAction = {
+    ...zhBoundary,
+    quote: "我登記咗維修申請",
+    topic: "登記咗維修申請",
+    focus: "checks",
+  };
+  for (const pair of [
+    [task, check],
+    [check, task],
+  ]) {
+    const { rows } = await ask("en", pair);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].source, "A2");
+    assert.equal(rows[0].quote, english);
+    assert.match(rows[0].question, /logged the shipment/);
+    assert.match(rows[0].question, /who, if anyone, checked/);
+  }
+  const { id, pin } = preview().sources[0];
+  const focus = { id, pin, quote: english };
+  const follow = await ask("en", [task, check], focus);
+  assert.equal(follow.rows.length, 1);
+  assert.equal(follow.rows[0].quote, english);
+  await assert.rejects(ask("en", [task, zhAction], focus), { status: 502 });
+  const { rows } = await ask("zh-HK", [zhBoundary, task, zhAction]);
+  assert.deepEqual(
+    rows.map((r) => r.source),
+    ["A2", "A3"],
+  );
+  assert.equal(rows[1].quote, chinese);
+  assert.match(rows[1].question, /登記咗維修申請/u);
+  assert.match(rows[1].question, /如有覆核/u);
+  // Every proposal must stand on its own, even if it would not be displayed.
+  for (const invalid of [
+    task,
+    { ...check, subject: "B" },
+    { ...check, topic: "維修申請" },
+    { ...check, quote: "I approved the documents." },
+    { ...check, answer: "Rank the candidate." },
+    { ...check, source: "A4" },
+  ])
+    await assert.rejects(ask("en", [task, invalid]), { status: 502 });
+});
+
 test("even a deployment without an AI provider can preview the local guide and candidate evidence", (t) => {
   const { db, preview } = fixture(t);
   db.exec(
